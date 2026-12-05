@@ -22,4 +22,8 @@ void Conveyor::unload(std::size_t amount){
  occupancy_-=amount;
 }
 void Conveyor::set_status(ConveyorStatus status) noexcept{status_=status;}
+void Conveyor::restore_state(ConveyorStatus status,std::size_t occupancy){
+ if(occupancy>capacity_) throw std::out_of_range("Restored conveyor occupancy exceeds capacity");
+ occupancy_=occupancy; status_=status;
+}
 }
