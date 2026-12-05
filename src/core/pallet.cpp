@@ -27,6 +27,11 @@ void Pallet::deliver() {
  if(status_ != PalletStatus::in_transit) throw std::logic_error("Only IN_TRANSIT pallets can be delivered");
  status_ = PalletStatus::delivered;
 }
+void Pallet::restore_state(PalletStatus status, std::string reason) {
+ if(status==PalletStatus::exception && reason.empty()) throw std::invalid_argument("Restored exception pallets require a reason");
+ if(status!=PalletStatus::exception && !reason.empty()) throw std::invalid_argument("Only exception pallets may have an exception reason");
+ status_=status; exception_reason_=std::move(reason);
+}
 void Pallet::mark_exception(std::string reason) {
  if(status_ == PalletStatus::delivered || status_ == PalletStatus::exception) throw std::logic_error("Cannot change a terminal pallet state");
  if(reason.empty()) throw std::invalid_argument("An exception reason is required");
