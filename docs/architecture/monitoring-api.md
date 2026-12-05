@@ -2,7 +2,7 @@
 
 FastAPI is a control-plane adapter, not a second simulation engine. It validates HTTP requests and translates them into a small line-delimited command protocol consumed by mfcx_bridge. The bridge owns one SimulationRuntime and returns JSON snapshots generated from the runtime snapshot API.
 
-Commands are SNAPSHOT, TICK, FAULT<TAB>kind<TAB>asset<TAB>description<TAB>severity, INVESTIGATE, RESOLVE, CLOSE and STOP. One JSON response is emitted per command. Tabs and line breaks are rejected in fault fields to protect protocol framing. JSON output escapes control characters.
+Commands are SNAPSHOT, TICK, FAULT<TAB>kind<TAB>asset<TAB>description<TAB>severity, INVESTIGATE, RESOLVE, CLOSE, HISTORY_INCIDENTS, HISTORY_SNAPSHOTS and STOP. One JSON response is emitted per command. Tabs and line breaks are rejected in fault fields to protect protocol framing. JSON output escapes control characters.
 
 REST endpoints expose health, state, simulation ticks, fault injection and incident workflow actions. /ws streams snapshots to browser clients at one-second intervals. This is a snapshot stream, not a durable event log.
 
@@ -14,6 +14,10 @@ The bridge snapshot includes database_status. DISABLED means the runtime is oper
 
 The database schema, package scripts, installation steps and verification queries are documented in database/README.md. The standard CI build remains Oracle-free; a separate CI job compiles the Oracle-enabled C++ targets against ODPI-C but does not connect to a live database.
 
+## Historical reads
+
+The API exposes read-only Oracle history at `GET /api/v1/history/incidents`, `GET /api/v1/history/incidents/{incident_id}` and `GET /api/v1/history/snapshots`. Incident responses include run identity and the ordered investigation/resolution/closure audit trail. Snapshot responses expose timestamped event-counter records and can be filtered by run ID. The snapshot table does not store pallet/equipment payloads, so these records are not full-state snapshots.
+
 ## Current boundaries
 
-The bridge starts the sample A/B/C/D warehouse topology. A new unique simulation run ID is generated at startup unless MFCX_SIMULATION_RUN_ID is set. Oracle retains historical snapshots and incident audit rows; equipment and pallet tables hold latest state. The application does not yet hydrate a restarted runtime from those tables or provide historical incident/snapshot browsing in the dashboard. Authentication, durable event delivery, connection pooling and production deployment hardening remain future work.
+The bridge starts the sample A/B/C/D warehouse topology. A new unique simulation run ID is generated at startup unless MFCX_SIMULATION_RUN_ID is set. Oracle retains historical snapshots and incident audit rows; equipment and pallet tables hold latest state. Historical incident and snapshot retrieval is available through the REST API; the dashboard does not yet render a history browser. Authentication, durable event delivery, connection pooling and production deployment hardening remain future work.
