@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(MFCX VERSION 0.4.0 LANGUAGES CXX)
+project(MFCX VERSION 0.4.1 LANGUAGES CXX)
 
 option(MFCX_ENABLE_SANITIZERS "Enable ASan and UBSan" OFF)
 
@@ -25,7 +25,7 @@ add_library(mfc_core
     src/faults/fault_monitor.cpp
     src/incidents/incident_manager.cpp
 )
-target_include_directories(mfc_core PUBLIC \${PROJECT_SOURCE_DIR}/include)
+target_include_directories(mfc_core PUBLIC include)
 target_compile_features(mfc_core PUBLIC cxx_std_20)
 target_link_libraries(mfc_core PUBLIC Threads::Threads)
 
