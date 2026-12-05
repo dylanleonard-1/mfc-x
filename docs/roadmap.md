@@ -15,11 +15,11 @@ Status vocabulary: **Planned** = design only; **Implemented** = code exists; **T
 | 9 | Monitoring backend and C++ bridge | REST snapshots, tick/fault commands, WebSocket snapshots and process integration tests | Tested in CI |
 | 10 | Browser dashboard | Live equipment, pallet and incident views; operator controls; incident lifecycle actions | Tested in CI |
 | 11 | Oracle and PL/SQL persistence | ODPI-C repository, schema, PL/SQL package, transactional snapshots and audit persistence | Implemented; ODPI-C compile CI pending; live Oracle verification pending |
-| 12 | Runtime recovery and historical views | Restore current pallet/equipment state; expose historical incidents and snapshots in dashboard | Planned |
+| 12 | Runtime recovery and historical views | Restore current pallet/equipment state; expose historical incidents and snapshots in dashboard | Recovery implementation and unit tests added; live Oracle restart verification pending; historical dashboard views planned |
 | 13 | Quality and portfolio | Reproducible benchmarks, screenshots, runbooks and demo video | Planned |
 
 Routing uses a configurable quadratic congestion penalty based on conveyor utilization. The monitoring API is an adapter over the C++ runtime: it does not duplicate simulation or incident logic. When Oracle is enabled, the C++ bridge persists each returned runtime snapshot in one transaction. Equipment and pallet rows represent the latest known state; simulation snapshots and incident audit rows provide retained history.
 
-The current bridge starts a sample A/B/C/D warehouse on each process launch. Database persistence does not yet hydrate the runtime from a previous run. The dashboard shows the active runtime; historical database search and restore behavior are separate follow-on milestones.
+The bridge configures the sample A/B/C/D topology, then when Oracle is enabled and MFCX_SIMULATION_RUN_ID is unset it loads the most recently seen ACTIVE run and restores equipment, pallet, incident/audit and processed-event state before starting workers. Explicitly setting MFCX_SIMULATION_RUN_ID starts a separate run ID instead of auto-resuming. Historical database search and dashboard views remain follow-on work; live Oracle restart verification is still required.
 
 Do not report a feature as complete until its acceptance criteria are met.
