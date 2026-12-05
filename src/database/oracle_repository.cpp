@@ -148,15 +148,27 @@ void OracleRepository::persist_snapshot(const std::string& run_id,const simulati
  if(run_id.empty()) throw std::invalid_argument("Simulation run ID cannot be empty");
  try {
   impl_->execute("BEGIN MFCX_PERSISTENCE.TOUCH_RUN(:p_run_id); END;",{{"p_run_id",run_id}});
-  impl_->execute("BEGIN MFCX_PERSISTENCE.RECORD_SNAPSHOT(:p_run_id,:p_events_processed,:p_events_pending); END;",
-   {{"p_run_id",run_id},{"p_events_processed",std::to_string(snapshot.events_processed)},{"p_events_pending",std::to_string(snapshot.events_pending)}});
-  for(const auto& item:snapshot.equipment)
+  std::string snapshot_id;
+  impl_->query("SELECT TO_CHAR(MFCX_SNAPSHOT_SEQ.NEXTVAL) FROM DUAL",{},
+   [&](const auto& row){if(!row.empty()) snapshot_id=row.at(0);});
+  if(snapshot_id.empty()) throw std::runtime_error("Oracle did not allocate a snapshot ID");
+  impl_->execute("BEGIN MFCX_PERSISTENCE.RECORD_SNAPSHOT(:p_run_id,:p_snapshot_id,:p_events_processed,:p_events_pending); END;",
+   {{"p_run_id",run_id},{"p_snapshot_id",snapshot_id},{"p_events_processed",std::to_string(snapshot.events_processed)},{"p_events_pending",std::to_string(snapshot.events_pending)}});
+  for(const auto& item:snapshot.equipment) {
+   impl_->execute("BEGIN MFCX_PERSISTENCE.RECORD_SNAPSHOT_EQUIPMENT(:p_run_id,:p_snapshot_id,:p_id,:p_status,:p_occupancy,:p_capacity); END;",
+    {{"p_run_id",run_id},{"p_snapshot_id",snapshot_id},{"p_id",item.id},{"p_status",item.status},
+     {"p_occupancy",std::to_string(item.occupancy)},{"p_capacity",std::to_string(item.capacity)}});
    impl_->execute("BEGIN MFCX_PERSISTENCE.UPSERT_EQUIPMENT(:p_run_id,:p_id,:p_status,:p_occupancy,:p_capacity); END;",
     {{"p_run_id",run_id},{"p_id",item.id},{"p_status",item.status},{"p_occupancy",std::to_string(item.occupancy)},{"p_capacity",std::to_string(item.capacity)}});
-  for(const auto& item:snapshot.pallets)
+  }
+  for(const auto& item:snapshot.pallets) {
+   impl_->execute("BEGIN MFCX_PERSISTENCE.RECORD_SNAPSHOT_PALLET(:p_run_id,:p_snapshot_id,:p_id,:p_destination,:p_station,:p_status,:p_conveyor,:p_exception_reason); END;",
+    {{"p_run_id",run_id},{"p_snapshot_id",snapshot_id},{"p_id",item.id},{"p_destination",item.destination},
+     {"p_station",item.current_station},{"p_status",item.status},{"p_conveyor",item.active_conveyor},{"p_exception_reason",item.exception_reason}});
    impl_->execute("BEGIN MFCX_PERSISTENCE.UPSERT_PALLET(:p_run_id,:p_id,:p_destination,:p_station,:p_status,:p_conveyor,:p_exception_reason); END;",
     {{"p_run_id",run_id},{"p_id",item.id},{"p_destination",item.destination},{"p_station",item.current_station},{"p_status",item.status},
      {"p_conveyor",item.active_conveyor},{"p_exception_reason",item.exception_reason}});
+  }
   for(const auto& item:snapshot.incidents) {
    impl_->execute("BEGIN MFCX_PERSISTENCE.UPSERT_INCIDENT(:p_run_id,:p_id,:p_dedupe,:p_title,:p_description,:p_asset,:p_severity,:p_status,:p_created,:p_root_cause,:p_resolution); END;",
     {{"p_run_id",run_id},{"p_id",item.id},{"p_dedupe",item.deduplication_key},{"p_title",item.title},{"p_description",item.description},{"p_asset",item.asset_id},
