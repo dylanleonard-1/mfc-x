@@ -1,8 +1,13 @@
 #include "mfc/core/conveyor.hpp"
+#ifdef MFCX_WITH_ORACLE
+#include "mfc/database/oracle_repository.hpp"
+#endif
 #include "mfc/core/station.hpp"
 #include "mfc/faults/fault.hpp"
 #include "mfc/simulation/simulation_runtime.hpp"
 #include <chrono>
+#include <cstdlib>
+#include <memory>
 #include <ctime>
 #include <iomanip>
 #include <iostream>
@@ -11,6 +16,11 @@
 #include <string>
 #include <vector>
 namespace {
+#ifdef MFCX_WITH_ORACLE
+std::unique_ptr<mfc::database::OracleRepository> repository;
+#endif
+std::string database_status="DISABLED";
+std::string run_id="MFCX-LOCAL";
 std::string esc(const std::string& s) {
  std::ostringstream o;
  for(unsigned char c:s) { switch(c) {
@@ -30,6 +40,9 @@ std::string time_string(std::chrono::system_clock::time_point value) {
  std::ostringstream o; o<<std::put_time(&tm,"%Y-%m-%dT%H:%M:%SZ"); return o.str();
 }
 std::string json(const mfc::simulation::RuntimeSnapshot& s) {
+#ifdef MFCX_WITH_ORACLE
+ if(repository) repository->persist_snapshot(run_id,s);
+#endif
  std::ostringstream o; o<<"{\"pallets\":[";
  for(std::size_t i=0;i<s.pallets.size();++i){const auto& p=s.pallets[i];if(i)o<<',';
  o<<"{\"id\":"<<q(p.id)<<",\"destination\":"<<q(p.destination)<<",\"current_station\":"<<q(p.current_station)<<",\"status\":"<<q(p.status)<<",\"active_conveyor\":"<<q(p.active_conveyor)<<'}';}
@@ -43,7 +56,7 @@ std::string json(const mfc::simulation::RuntimeSnapshot& s) {
  <<",\"created_at\":"<<q(time_string(x.created_at))<<",\"root_cause\":"<<q(x.root_cause)<<",\"resolution\":"<<q(x.resolution)<<",\"audit\":[";
  for(std::size_t j=0;j<x.audit.size();++j){const auto& a=x.audit[j];if(j)o<<',';o<<"{\"at\":"<<q(time_string(a.at))<<",\"action\":"<<q(a.action)<<",\"actor\":"<<q(a.actor)<<",\"detail\":"<<q(a.detail)<<'}';}
  o<<"]}";}
- o<<"],\"events_processed\":"<<s.events_processed<<",\"events_pending\":"<<s.events_pending<<'}';return o.str();
+ o<<"],\"events_processed\":"<<s.events_processed<<",\"events_pending\":"<<s.events_pending<<",\"database_status\":"<<q(database_status)<<'}';return o.str();
 }
 std::vector<std::string> fields(const std::string& line){std::vector<std::string> v;std::istringstream in(line);std::string x;while(std::getline(in,x,'\t'))v.push_back(x);return v;}
 mfc::faults::FaultKind kind(const std::string& s){
@@ -67,7 +80,28 @@ int main(){
  r.add_station({"A","Inbound"});r.add_station({"B","North transfer"});r.add_station({"C","South transfer"});r.add_station({"D","Outbound"});
  r.add_conveyor({"CV-AB",2});r.add_conveyor({"CV-BD",2});r.add_conveyor({"CV-AC",2});r.add_conveyor({"CV-CD",2});
  r.connect("CV-AB","A","B",1.0,false);r.connect("CV-BD","B","D",1.0,false);r.connect("CV-AC","A","C",2.0,false);r.connect("CV-CD","C","D",2.0,false);
- r.add_pallet("PLT-1001","A","D");r.start();std::string line;
+ r.add_pallet("PLT-1001","A","D");
+ const char* enabled=std::getenv("MFCX_ORACLE_ENABLED");
+ const bool use_oracle=enabled&&std::string(enabled)=="1";
+ run_id="MFCX-"+std::to_string(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+ if(const char* configured=std::getenv("MFCX_SIMULATION_RUN_ID")) if(*configured) run_id=configured;
+#ifdef MFCX_WITH_ORACLE
+ if(use_oracle) {
+  const char* user=std::getenv("MFCX_ORACLE_USER");
+  const char* password=std::getenv("MFCX_ORACLE_PASSWORD");
+  const char* connect=std::getenv("MFCX_ORACLE_CONNECT_STRING");
+  if(!user||!password||!connect) throw std::runtime_error("Oracle enabled but required environment variables are missing");
+  repository=std::make_unique<mfc::database::OracleRepository>(user,password,connect);
+  database_status="CONNECTED";
+ }
+#else
+ if(use_oracle) throw std::runtime_error("Oracle support is not compiled in; use -DMFCX_ENABLE_ORACLE=ON with ODPI-C installed");
+#endif
+ r.start();
+#ifdef MFCX_WITH_ORACLE
+ if(repository) repository->persist_snapshot(run_id,r.snapshot());
+#endif
+ std::string line;
  while(std::getline(std::cin,line)){try{auto f=fields(line);
  if(!f.empty()&&f[0]=="SNAPSHOT"){r.wait_until_idle();std::cout<<json(r.snapshot())<<std::endl;}
  else if(!f.empty()&&f[0]=="TICK"){bool advanced=r.tick();r.wait_until_idle();std::cout<<"{\"advanced\":"<<(advanced?"true":"false")<<",\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}

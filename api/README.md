@@ -1,19 +1,9 @@
 # MFC-X Monitoring API and Dashboard
 
-FastAPI exposes the live state of the C++ simulation. The C++ engine remains authoritative for routing, equipment state, fault detection, recovery, and incident creation. The browser dashboard is served by FastAPI from the same origin.
+FastAPI exposes the live state of the C++ simulation. The C++ engine remains authoritative for routing, equipment state, fault detection, recovery, incident creation and optional Oracle persistence.
 
-## Architecture
+## Run without Oracle
 
-Browser dashboard → FastAPI REST + WebSocket → line-delimited stdin/stdout bridge → C++ runtime.
-
-The API owns one long-lived C++ process. Commands and snapshots are serialized over stdin/stdout; each response is one JSON line. The bridge starts the sample four-station warehouse topology.
-
-## Build and run (Kali/Linux)
-
-From the repository root:
-
-    sudo apt update
-    sudo apt install -y build-essential cmake ninja-build python3-venv
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
     cmake --build build --parallel
     python3 -m venv .venv
@@ -21,30 +11,34 @@ From the repository root:
     pip install -r api/requirements.txt
     uvicorn mfc_api.main:app --app-dir api --host 127.0.0.1 --port 8000
 
-Open http://127.0.0.1:8000 for the operations dashboard and http://127.0.0.1:8000/docs for the API reference.
+## Run with Oracle
 
-## Dashboard functions
+Install Oracle Instant Client and ODPI-C, install the database objects under database/, and configure:
 
-- Live equipment status and conveyor capacity utilization.
-- Pallet status, current station, active conveyor and destination.
-- Incident queue with severity/status filtering.
-- Incident lifecycle actions: OPEN → INVESTIGATING → RESOLVED → CLOSED, including actor, investigation note, root cause, resolution and verification note.
-- Fault injection and simulation tick controls.
-- WebSocket snapshot refresh approximately once per second.
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMFCX_ENABLE_ORACLE=ON
+    cmake --build build --parallel
 
-## API endpoints
+    export MFCX_ORACLE_ENABLED=1
+    export MFCX_ORACLE_USER='MFCX_APP'
+    export MFCX_ORACLE_PASSWORD='your-local-secret'
+    export MFCX_ORACLE_CONNECT_STRING='localhost:1521/FREEPDB1'
+    export MFCX_SIMULATION_RUN_ID='MFCX-DEV-001'
 
-- GET /health — verifies that the C++ process can start.
-- GET /api/v1/snapshot — pallets, equipment, incidents and event counters.
-- POST /api/v1/simulation/tick — advances one simulation step and returns the resulting snapshot.
-- POST /api/v1/faults — injects a supported fault into the C++ engine.
-- POST /api/v1/incidents/{id}/investigate — start an investigation.
-- POST /api/v1/incidents/{id}/resolve — record root cause and resolution.
-- POST /api/v1/incidents/{id}/close — record verification and close.
-- WS /ws — sends a fresh snapshot approximately once per second.
+    uvicorn mfc_api.main:app --app-dir api --host 127.0.0.1 --port 8000
 
-Example fault:
+See database/README.md for database setup, ODPI-C installation, schema deployment and verification queries.
 
-    curl -X POST http://127.0.0.1:8000/api/v1/faults -H 'Content-Type: application/json' -d '{"kind":"CONVEYOR_FAILURE","asset_id":"CV-AB","description":"Injected test failure","severity":"CRITICAL"}'
+The C++ bridge owns the database connection. Every snapshot returned to the dashboard is persisted transactionally when Oracle is enabled. The snapshot contains database_status so callers can distinguish connected persistence from the default in-memory mode.
 
-This is an educational simulator, not an industrial control interface. It has no authentication or authorization and should remain bound to localhost. State and incident audit history are in-memory only and reset when the API process exits.
+## Endpoints
+
+- GET /health
+- GET /api/v1/snapshot
+- POST /api/v1/simulation/tick
+- POST /api/v1/faults
+- POST /api/v1/incidents/{id}/investigate
+- POST /api/v1/incidents/{id}/resolve
+- POST /api/v1/incidents/{id}/close
+- WS /ws
+
+This is an educational simulator, not an industrial control interface. The API has no authentication or authorization and should remain bound to localhost.

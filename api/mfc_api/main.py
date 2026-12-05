@@ -68,7 +68,8 @@ def bridge_action(action):
 def health() -> dict[str, str]:
     try:
         controller.start()
-        return {"status": "ok", "engine": "connected"}
+        state = controller.snapshot()
+        return {"status": "ok", "engine": "connected", "database": state.get("database_status", "DISABLED")}
     except BridgeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

@@ -1,8 +1,8 @@
 # MFC-X — Material Flow Control Simulator
 
-**C++20 · Warehouse Routing · Concurrent Event Processing · Fault Recovery · Incident Management · Monitoring Dashboard**
+**C++20 · Warehouse Routing · Concurrent Event Processing · Fault Recovery · Incident Management · Oracle Persistence · Monitoring Dashboard**
 
-MFC-X is an educational software simulation of pallet movement through a small automated warehouse. It demonstrates warehouse topology, Dijkstra routing, concurrent event processing, fault detection, equipment recovery and incident ticketing. It does not connect to or control physical industrial machinery.
+MFC-X is an educational software simulation of pallet movement through a small automated warehouse. It demonstrates warehouse topology, Dijkstra routing, concurrent event processing, fault detection, equipment recovery, incident ticketing and optional Oracle persistence. It does not connect to or control physical industrial machinery.
 
 ## Implemented
 
@@ -16,9 +16,10 @@ MFC-X is an educational software simulation of pallet movement through a small a
 - C++ bridge process exposing line-delimited commands and JSON runtime snapshots
 - FastAPI REST monitoring endpoints and WebSocket snapshot stream
 - Browser dashboard for equipment status, pallet tracking, incident workflow and simulation controls
-- Automated C++ tests and FastAPI/bridge integration tests in CI
+- Optional C++ ODPI-C Oracle repository and PL/SQL persistence package for equipment, pallets, incidents, audit history and simulation snapshots
+- Automated C++ and FastAPI/bridge tests; Oracle adapter compile check in CI
 
-## Run the project
+## Run without Oracle
 
     sudo apt update
     sudo apt install -y build-essential cmake ninja-build gdb git python3-venv
@@ -32,15 +33,22 @@ MFC-X is an educational software simulation of pallet movement through a small a
 
 Open http://127.0.0.1:8000 for the operations dashboard and http://127.0.0.1:8000/docs for the REST API.
 
+## Enable Oracle persistence
+
+Install Oracle Instant Client and ODPI-C, then deploy the schema and PL/SQL package in database/. Configure CMake with MFCX_ENABLE_ORACLE=ON and export MFCX_ORACLE_ENABLED, MFCX_ORACLE_USER, MFCX_ORACLE_PASSWORD, MFCX_ORACLE_CONNECT_STRING and MFCX_SIMULATION_RUN_ID before starting Uvicorn.
+
+Follow [Oracle persistence setup](database/README.md) for exact instructions and SQL verification queries. Oracle persistence is optional; the default build does not require Oracle dependencies.
+
 ## Current limitations
 
 - WebSocket clients receive periodic snapshots, not a durable event stream.
-- Faults, incidents and simulation state are in-memory only and are lost when the API process exits.
+- With Oracle disabled, simulation state and incidents remain in memory and are lost when the API process exits.
+- With Oracle enabled, snapshots, current equipment/pallet state, incidents and audit history are retained in Oracle. The bridge still starts a fresh sample in-memory simulation on restart; automatic restoration of prior runtime state and historical incident browsing in the dashboard remain follow-on work.
 - The API currently launches a sample four-station warehouse topology.
 - The API has no authentication or authorization and must remain bound to localhost.
 - Network delay is a simulated fault event, not a real socket delay.
 - Conveyor movement is discrete and tick-driven; it does not model physical speed, distance, collision physics or real-time sensor hardware.
-- Oracle persistence and PL/SQL integration remain planned.
+- A live Oracle Database Free runtime test is still required before claiming end-to-end persistence verification.
 
 ## Architecture and roadmap
 

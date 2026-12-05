@@ -13,14 +13,19 @@ flowchart TD
  MONITOR --> INCIDENTS[Incident Manager]
  MONITOR --> RECOVERY[Conveyor Recovery and Rerouting]
  RECOVERY --> ROUTE
- SIM --> CONSOLE[Live Console Snapshot]
- INCIDENTS -. future persistence .-> DB[(Oracle and PL/SQL)]
- CONSOLE -. future UI .-> API[Monitoring API and Web Dashboard]
+ SIM --> BRIDGE[C++ Monitoring Bridge]
+ BRIDGE --> API[FastAPI REST and WebSocket]
+ API --> UI[Browser Dashboard]
+ BRIDGE --> REPO[OracleRepository via ODPI-C]
+ REPO --> PKG[MFCX_PERSISTENCE PL/SQL]
+ PKG --> DB[(Oracle Database)]
 ~~~
 
 ## Runtime ownership
 
 SimulationRuntime composes the warehouse, route planner, event queue, worker pool, fault injector, fault monitor and incident manager. It owns pallet journey state and exposes a synchronized snapshot for monitoring.
+
+The C++ bridge owns the Oracle connection when Oracle support is enabled. FastAPI does not duplicate simulation or persistence logic.
 
 ## Event flow
 
@@ -29,7 +34,9 @@ SimulationRuntime composes the warehouse, route planner, event queue, worker poo
 3. Worker threads consume events and call the fault monitor.
 4. The monitor updates equipment status and creates deduplicated incidents.
 5. On a conveyor failure or jam, the runtime recovers pallets from failed equipment and recalculates a route from the last safe station.
-6. The console dashboard reads a synchronized snapshot of pallet, equipment, incident and queue state.
+6. The bridge serializes a synchronized runtime snapshot to JSON.
+7. When Oracle persistence is enabled, OracleRepository writes the run, snapshot counters, equipment, pallets, incidents and audit entries in one transaction through the MFCX_PERSISTENCE PL/SQL package.
+8. FastAPI returns the same bridge snapshot to REST and WebSocket clients; the browser dashboard renders it.
 
 ## Concurrency boundary
 
@@ -47,7 +54,9 @@ The worker pool can run multiple threads. Runtime state mutation, monitor proces
 - FaultMonitor detects faults and creates incidents.
 - IncidentManager enforces OPEN → INVESTIGATING → RESOLVED → CLOSED and records audit entries.
 - SimulationRuntime advances pallet journeys, publishes occupancy events, connects the queue to worker threads, recovers pallets from failed conveyors, recalculates routes and exposes snapshots.
+- OracleRepository owns the ODPI-C connection and transaction boundary.
+- MFCX_PERSISTENCE owns reusable PL/SQL upsert operations and does not commit application transactions.
 
 ## Current boundaries
 
-Fault and incident state is in memory only. The live dashboard is a console view, not a web application. Network delay is represented as an injected event, not a real socket delay. Conveyor movement is discrete and tick-driven, not physical simulation. Oracle persistence, API and browser dashboard remain future work.
+Oracle support is optional and requires Oracle Instant Client, ODPI-C and a separately provisioned Oracle database. Database writes are implemented but a live Oracle runtime test remains required. Historical records are durable when Oracle is enabled, but the bridge does not yet restore a prior simulation's pallet/equipment state or expose historical incident search in the browser. The WebSocket feed is periodic snapshots, not a durable event stream. Network delay is represented as an injected event, not a real socket delay. Conveyor movement is discrete and tick-driven, not physical simulation.

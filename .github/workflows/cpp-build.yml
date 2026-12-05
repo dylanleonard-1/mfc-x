@@ -32,3 +32,26 @@ jobs:
           PYTHONPATH: api
           MFCX_BRIDGE_BIN: build/mfcx_bridge
         run: pytest -q api/tests
+
+  oracle-adapter-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install C++ build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ make git
+      - name: Build and install ODPI-C
+        run: |
+          git clone --depth 1 https://github.com/oracle/odpi.git /tmp/odpi
+          make -C /tmp/odpi
+          sudo make -C /tmp/odpi install
+      - name: Configure Oracle-enabled build
+        run: cmake -S . -B build-oracle -G Ninja -DCMAKE_BUILD_TYPE=Debug -DMFCX_ENABLE_ORACLE=ON
+      - name: Build Oracle-enabled C++ targets
+        run: cmake --build build-oracle --parallel
+      - name: Run C++ tests with ODPI-C linked
+        env:
+          LD_LIBRARY_PATH: /usr/local/lib
+        run: ctest --test-dir build-oracle --output-on-failure

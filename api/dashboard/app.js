@@ -88,7 +88,7 @@ async function refresh() {
   catch(error){setEngine(false);toast(error.message,true);}
 }
 function setEngine(online) {
-  $("engine-status").textContent=online?"Connected to C++ runtime":"Engine unavailable";
+  $("engine-status").textContent=online?(latest?.database_status==="CONNECTED"?"Connected · Oracle":"Connected · Memory"):"Engine unavailable";
   $("live-label").textContent=online?"LIVE":"OFFLINE";
   const dot=document.querySelector(".engine-heading .pulse-dot");
   dot.className="pulse-dot "+(online?"online":"offline");

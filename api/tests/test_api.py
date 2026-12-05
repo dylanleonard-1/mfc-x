@@ -3,7 +3,7 @@ from mfc_api.main import app, controller
 
 class FakeBridge:
     def __init__(self):
-        self.state = {"pallets": [], "equipment": [], "incidents": [], "events_processed": 0, "events_pending": 0}
+        self.state = {"pallets": [], "equipment": [], "incidents": [], "events_processed": 0, "events_pending": 0, "database_status": "DISABLED"}
     def start(self): pass
     def close(self): pass
     def snapshot(self): return self.state
@@ -55,6 +55,7 @@ def test_cpp_bridge_round_trip():
     try:
         initial = bridge.snapshot()
         assert initial["pallets"][0]["id"] == "PLT-1001"
+        assert initial["database_status"] == "DISABLED"
         assert len(initial["equipment"]) == 4
         result = bridge.inject_fault("CONVEYOR_FAILURE", "CV-AB", "Integration-test conveyor failure", "CRITICAL")
         assert result["accepted"] is True
