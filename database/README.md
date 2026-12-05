@@ -88,7 +88,7 @@ Export credentials in the shell that starts Uvicorn. Do not commit passwords or 
     export MFCX_ORACLE_USER='MFCX_APP'
     export MFCX_ORACLE_PASSWORD='your-local-secret'
     export MFCX_ORACLE_CONNECT_STRING='localhost:1521/FREEPDB1'
-    export MFCX_SIMULATION_RUN_ID='MFCX-DEV-001'
+    # Leave MFCX_SIMULATION_RUN_ID unset to resume the latest ACTIVE run
 
     source .venv/bin/activate
     uvicorn mfc_api.main:app --app-dir api --host 127.0.0.1 --port 8000
