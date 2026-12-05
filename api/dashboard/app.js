@@ -238,11 +238,41 @@ function renderHistorySnapshots(items) {
   const root=$("history-snapshot-list");root.replaceChildren();
   if(!items.length){root.append(make("div","empty-state","No snapshots recorded for this run."));return;}
   items.forEach(snapshot=>{
-    const row=make("div","history-snapshot");
-    row.append(make("strong","mono","#"+snapshot.snapshot_id),
+    const wrap=make("div","history-snapshot-wrap");
+    const button=make("button","history-snapshot-button");
+    button.type="button";
+    button.append(make("strong","mono","#"+snapshot.snapshot_id),
       make("span","history-snapshot-time",new Date(snapshot.captured_at).toLocaleString()),
-      make("span","subtle",Number(snapshot.events_processed).toLocaleString()+" events processed"));
-    root.append(row);
+      make("span","subtle",Number(snapshot.events_processed).toLocaleString()+" events · "+
+        (snapshot.equipment||[]).length+" equipment · "+(snapshot.pallets||[]).length+" pallets"),
+      make("span","history-snapshot-expand","View captured state"));
+    const detail=make("div","history-snapshot-state hidden");
+    button.addEventListener("click",()=>{
+      detail.classList.toggle("hidden");
+      button.querySelector(".history-snapshot-expand").textContent=detail.classList.contains("hidden")?"View captured state":"Hide captured state";
+    });
+    const equipment=make("div","history-state-group");
+    equipment.append(make("strong","history-state-heading","EQUIPMENT"));
+    if(!(snapshot.equipment||[]).length)equipment.append(make("div","empty-state","No equipment in this snapshot."));
+    (snapshot.equipment||[]).forEach(item=>{
+      const line=make("div","history-state-line");
+      line.append(make("strong","mono",item.id),pill(item.status),
+        make("span","subtle","Occupancy "+item.occupancy+" / "+item.capacity));
+      equipment.append(line);
+    });
+    const pallets=make("div","history-state-group");
+    pallets.append(make("strong","history-state-heading","PALLETS"));
+    if(!(snapshot.pallets||[]).length)pallets.append(make("div","empty-state","No pallets in this snapshot."));
+    (snapshot.pallets||[]).forEach(item=>{
+      const line=make("div","history-state-line history-pallet-line");
+      line.append(make("strong","mono",item.id),pill(item.status),
+        make("span","subtle",(item.current_station||"—")+" → "+(item.destination||"—")),
+        make("span","subtle","Conveyor "+(item.active_conveyor||"—")));
+      if(item.exception_reason)line.append(make("span","history-exception","Exception: "+item.exception_reason));
+      pallets.append(line);
+    });
+    detail.append(equipment,pallets);
+    wrap.append(button,detail);root.append(wrap);
   });
 }
 async function selectHistoryIncident(incident) {
