@@ -13,6 +13,7 @@ public:
  void close(const std::string& id,std::string actor,std::string verification_note);
  const Incident& get(const std::string& id) const;
  const std::vector<Incident>& all() const noexcept;
+ void restore(std::vector<Incident> incidents);
 private:
  Incident& get_mutable(const std::string& id);
  std::vector<Incident> incidents_;
