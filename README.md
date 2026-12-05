@@ -43,7 +43,7 @@ Follow [Oracle persistence setup](database/README.md) for exact instructions and
 
 - WebSocket clients receive periodic snapshots, not a durable event stream.
 - With Oracle disabled, simulation state and incidents remain in memory and are lost when the API process exits.
-- With Oracle enabled, snapshots, current equipment/pallet state, incidents and audit history are retained in Oracle. The bridge still starts a fresh sample in-memory simulation on restart; automatic restoration of prior runtime state and historical incident browsing in the dashboard remain follow-on work.
+- With Oracle enabled, snapshots, run-scoped equipment/pallet state, incidents and audit history are retained in Oracle. The bridge loads the latest ACTIVE run at startup and restores its equipment, pallet, incident and processed-event state before starting workers. Existing installations must apply `database/migrations/002_run_scoped_recovery.sql` and reinstall the PL/SQL package before enabling recovery. A live Oracle restart test is still required.
 - The API currently launches a sample four-station warehouse topology.
 - The API has no authentication or authorization and must remain bound to localhost.
 - Network delay is a simulated fault event, not a real socket delay.
