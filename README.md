@@ -1,33 +1,27 @@
 # MFC-X — Material Flow Control Simulator
 
-**C++20 · Warehouse Domain · Dijkstra Routing · Concurrent Events · Fault Injection · Incident Management**
+**C++20 · Warehouse Routing · Concurrent Event Processing · Fault Recovery · Incident Management**
 
-MFC-X is an independent portfolio project simulating material movement through an automated warehouse. It models pallets, conveyors, stations, warehouse topology, routing, typed sensor events, worker threads, simulated devices, injected equipment faults and incident tickets.
-
-This is a software simulation for learning and demonstration. It does not connect to or control real industrial machinery.
+MFC-X is an educational software simulation of pallet movement through a small automated warehouse. It demonstrates warehouse topology, Dijkstra routing, concurrent event processing, fault detection, equipment recovery and incident ticketing. It does not connect to or control physical industrial machinery.
 
 ## Implemented
 
-- C++20 project with CMake, CTest and GitHub Actions
-- Pallet lifecycle validation
-- Conveyor capacity, occupancy and equipment states
-- Station model and validated warehouse topology
-- Dijkstra shortest-path routing that excludes non-operational conveyors
-- Thread-safe event queue with close-and-drain behavior
-- Configurable worker pool using multiple C++ threads
-- Worker exception isolation with optional error callback
-- Simulated conveyor sensor and barcode scanner
-- Fault injection for conveyor failures/jams, scanner timeouts, network delays and duplicate events
-- Fault monitor that converts injected failures, full-conveyor snapshots, non-operational status and rejected scans into incidents
-- Incident ticket lifecycle: OPEN → INVESTIGATING → RESOLVED → CLOSED
-- Incident deduplication, root-cause/resolution fields and timestamped audit entries
-- Separate automated test executables for domain, routing, event processing and fault/incident workflows
+- C++20 domain model for pallets, conveyors, stations and warehouse topology
+- Dijkstra routing that excludes non-operational conveyors
+- Thread-safe event queue and configurable worker pool
+- Simulated conveyor sensors and barcode scanner
+- Deterministic fault injection for conveyor failures/jams, scanner timeouts, network delays and duplicate events
+- Automatic fault monitoring and incident creation
+- Incident lifecycle: OPEN → INVESTIGATING → RESOLVED → CLOSED
+- Simulation runtime that owns the warehouse, pallet journeys, event queue, workers, fault monitor and incident manager
+- Pallet movement across route edges, conveyor occupancy events and alternate-route recovery after a conveyor failure
+- Thread-safe runtime snapshots for live console display of pallets, equipment, incidents and event processing
+- Automated tests for domain, routing, event processing, fault/incident handling and runtime recovery
 
-## Build on Linux
+## Run on Linux
 
     sudo apt update
     sudo apt install -y build-essential cmake ninja-build gdb git
-
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
     cmake --build build --parallel
     ./build/mfcx
@@ -39,14 +33,20 @@ Optional sanitizers:
     cmake --build build-asan --parallel
     ctest --test-dir build-asan --output-on-failure
 
+## Runtime demonstration
+
+The executable builds a four-station warehouse with a primary and alternate route, dispatches a pallet, injects a conveyor failure while the pallet is on that conveyor, and prints the equipment/incident dashboard as the pallet is recovered and rerouted.
+
+The event queue is processed by a configurable pool of worker threads. Runtime state changes and dashboard snapshots are synchronized. The runtime currently uses explicit simulation ticks rather than a wall-clock conveyor physics engine.
+
 ## Current limitations
 
-- Fault injection is deterministic and event-driven; it does not simulate physical conveyor dynamics or real network sockets.
-- Fault monitor and incident manager currently run in process memory; incidents are not durable across restarts.
-- Incident deduplication is in-memory and keyed by fault category and asset.
-- Barcode validation checks required fields only; it does not yet query pallet master data.
-- Conveyor sensors emit snapshots when called; they are not connected to a real-time simulation clock.
-- Oracle persistence, API and dashboard remain future milestones.
+- The live display is a console dashboard; a browser-based dashboard and monitoring API are future work.
+- Faults and incidents are in-memory only; they are not durable across restarts.
+- Network delay is a simulated fault event, not a real socket delay.
+- Conveyor movement is discrete and tick-driven; it does not model physical speed, distance, collision physics or real-time sensor hardware.
+- The worker pool and monitor are connected by the runtime, but production-grade persistence, authentication, API backpressure and operational telemetry are not implemented.
+- Oracle persistence and PL/SQL integration remain planned.
 
 ## Architecture and roadmap
 
