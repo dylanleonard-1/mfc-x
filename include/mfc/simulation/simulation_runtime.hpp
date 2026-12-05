@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 namespace mfc::simulation {
-struct PalletSnapshot { std::string id; std::string destination; std::string current_station; std::string status; std::string active_conveyor; };
+struct PalletSnapshot { std::string id; std::string destination; std::string current_station; std::string status; std::string active_conveyor; std::string exception_reason; };
 struct EquipmentSnapshot { std::string id; std::string status; std::size_t occupancy; std::size_t capacity; };
 struct RuntimeSnapshot { std::vector<PalletSnapshot> pallets; std::vector<EquipmentSnapshot> equipment; std::vector<incidents::Incident> incidents; std::size_t events_processed{0}; std::size_t events_pending{0}; };
 class SimulationRuntime final {
@@ -34,6 +34,7 @@ public:
  void add_conveyor(core::Conveyor conveyor);
  void connect(std::string conveyor_id,std::string from,std::string to,double cost=1.0,bool bidirectional=true);
  void add_pallet(std::string id,std::string origin,std::string destination);
+ void restore(const RuntimeSnapshot& snapshot);
  void start();
  bool tick();
  bool inject_fault(faults::FaultKind kind,std::string asset_id,std::string description,faults::Severity severity);
@@ -73,6 +74,7 @@ private:
  std::size_t pending_{0};
  std::atomic<std::uint64_t> event_id_{1};
  std::size_t worker_count_;
+ std::size_t restored_events_processed_{0};
  bool started_{false};
  bool stopped_{false};
 };
