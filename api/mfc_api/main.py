@@ -1,0 +1,80 @@
+from __future__ import annotations
+import asyncio
+from contextlib import asynccontextmanager
+from typing import Any, Literal
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, Field
+from .bridge import BridgeError, SimulationBridge
+
+class FaultRequest(BaseModel):
+    kind: Literal["CONVEYOR_FAILURE", "SCANNER_TIMEOUT", "CONVEYOR_JAM", "NETWORK_DELAY", "DUPLICATE_EVENT"]
+    asset_id: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=500)
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "HIGH"
+
+class BridgeController:
+    def __init__(self) -> None:
+        self.bridge = SimulationBridge()
+    def start(self) -> None: self.bridge.start()
+    def close(self) -> None: self.bridge.close()
+    def snapshot(self) -> dict[str, Any]: return self.bridge.snapshot()
+    def tick(self) -> dict[str, Any]: return self.bridge.tick()
+    def inject_fault(self, request: FaultRequest) -> dict[str, Any]:
+        return self.bridge.inject_fault(request.kind, request.asset_id, request.description, request.severity)
+
+controller = BridgeController()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try: controller.start()
+    except BridgeError: pass
+    yield
+    controller.close()
+
+app = FastAPI(title="MFC-X Monitoring API", version="0.1.0",
+              description="Monitoring and control API for the MFC-X C++ warehouse simulation.", lifespan=lifespan)
+
+def require_bridge() -> BridgeController:
+    try:
+        controller.start()
+        return controller
+    except BridgeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    try:
+        controller.start()
+        return {"status": "ok", "engine": "connected"}
+    except BridgeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+@app.get("/api/v1/snapshot")
+def get_snapshot() -> dict[str, Any]:
+    try: return require_bridge().snapshot()
+    except BridgeError as exc: raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+@app.post("/api/v1/simulation/tick")
+def advance_simulation() -> dict[str, Any]:
+    try: return require_bridge().tick()
+    except BridgeError as exc: raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+@app.post("/api/v1/faults")
+def inject_fault(request: FaultRequest) -> dict[str, Any]:
+    try: return require_bridge().inject_fault(request)
+    except ValueError as exc: raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BridgeError as exc: raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+@app.websocket("/ws")
+async def live_updates(websocket: WebSocket) -> None:
+    await websocket.accept()
+    try:
+        while True:
+            try:
+                state = await asyncio.to_thread(controller.snapshot)
+                await websocket.send_json({"type": "snapshot", "data": state})
+            except BridgeError as exc:
+                await websocket.send_json({"type": "error", "detail": str(exc)})
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        return
