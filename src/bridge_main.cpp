@@ -45,7 +45,7 @@ std::string json(const mfc::simulation::RuntimeSnapshot& s) {
 #endif
  std::ostringstream o; o<<"{\"pallets\":[";
  for(std::size_t i=0;i<s.pallets.size();++i){const auto& p=s.pallets[i];if(i)o<<',';
- o<<"{\"id\":"<<q(p.id)<<",\"destination\":"<<q(p.destination)<<",\"current_station\":"<<q(p.current_station)<<",\"status\":"<<q(p.status)<<",\"active_conveyor\":"<<q(p.active_conveyor)<<'}';}
+ o<<"{\"id\":"<<q(p.id)<<",\"destination\":"<<q(p.destination)<<",\"current_station\":"<<q(p.current_station)<<",\"status\":"<<q(p.status)<<",\"active_conveyor\":"<<q(p.active_conveyor)<<",\"exception_reason\":"<<q(p.exception_reason)<<'}';}
  o<<"],\"equipment\":[";
  for(std::size_t i=0;i<s.equipment.size();++i){const auto& e=s.equipment[i];if(i)o<<',';
  o<<"{\"id\":"<<q(e.id)<<",\"status\":"<<q(e.status)<<",\"occupancy\":"<<e.occupancy<<",\"capacity\":"<<e.capacity<<'}';}
@@ -84,7 +84,9 @@ int main(){
  const char* enabled=std::getenv("MFCX_ORACLE_ENABLED");
  const bool use_oracle=enabled&&std::string(enabled)=="1";
  run_id="MFCX-"+std::to_string(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
- if(const char* configured=std::getenv("MFCX_SIMULATION_RUN_ID")) if(*configured) run_id=configured;
+ const char* configured_run=std::getenv("MFCX_SIMULATION_RUN_ID");
+ const bool explicit_run_id=configured_run&&*configured_run;
+ if(explicit_run_id) run_id=configured_run;
 #ifdef MFCX_WITH_ORACLE
  if(use_oracle) {
   const char* user=std::getenv("MFCX_ORACLE_USER");
@@ -93,6 +95,10 @@ int main(){
   if(!user||!password||!connect) throw std::runtime_error("Oracle enabled but required environment variables are missing");
   repository=std::make_unique<mfc::database::OracleRepository>(user,password,connect);
   database_status="CONNECTED";
+  if(!explicit_run_id) {
+   auto recovered=repository->load_latest_active_run();
+   if(recovered) { run_id=recovered->run_id; r.restore(recovered->snapshot); }
+  }
  }
 #else
  if(use_oracle) throw std::runtime_error("Oracle support is not compiled in; use -DMFCX_ENABLE_ORACLE=ON with ODPI-C installed");
