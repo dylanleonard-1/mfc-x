@@ -110,6 +110,16 @@ After starting the dashboard, inject a fault and advance the simulation. Then qu
 
 Stop and restart the API using the same database without setting `MFCX_SIMULATION_RUN_ID`. The bridge should load the latest ACTIVE run and restore its equipment status/occupancy, pallet position/status/active conveyor, incident workflow and audit entries, and latest processed-event counter before starting the worker pool. The warehouse topology must still match the topology used by the saved run. A full live Oracle restart test is required to verify this behavior.
 
+## Historical retrieval API
+
+With Oracle enabled, the read-only history endpoints query Oracle through the C++ bridge:
+
+- `GET /api/v1/history/incidents` returns incidents across all simulation runs, including root cause, resolution and ordered audit entries.
+- `GET /api/v1/history/incidents/{incident_id}` returns matching incident records and their audit trails. The run ID is included because incident IDs may recur in separate runs.
+- `GET /api/v1/history/snapshots` returns the latest 500 persisted snapshot records across runs; pass `?run_id={run_id}` to filter one run.
+
+Snapshot history currently contains the durable counters stored by `MFCX_SIMULATION_SNAPSHOT` (capture time, events processed and events pending). It is not a full pallet/equipment state image. Equipment and pallet tables retain only each run's latest state, so historical reconstruction of their values at an earlier snapshot time is not currently supported. These history endpoints are read-only and require Oracle to be enabled.
+
 ## Transaction and failure behavior
 
 - The repository persists a complete runtime snapshot inside one transaction.
