@@ -7,6 +7,8 @@ def test_oracle_schema_has_persistent_entities():
     for table in (
         "MFCX_SIMULATION_RUN",
         "MFCX_SIMULATION_SNAPSHOT",
+        "MFCX_SNAPSHOT_EQUIPMENT",
+        "MFCX_SNAPSHOT_PALLET",
         "MFCX_EQUIPMENT",
         "MFCX_PALLET",
         "MFCX_INCIDENT",
@@ -20,6 +22,8 @@ def test_plsql_package_exposes_repository_operations():
     for procedure in (
         "TOUCH_RUN",
         "RECORD_SNAPSHOT",
+        "RECORD_SNAPSHOT_EQUIPMENT",
+        "RECORD_SNAPSHOT_PALLET",
         "UPSERT_EQUIPMENT",
         "UPSERT_PALLET",
         "UPSERT_INCIDENT",
@@ -86,3 +90,23 @@ def test_oracle_history_queries_are_run_scoped_and_audited():
     assert "/api/v1/history/runs/{run_id}/audit" in api
     assert "historical_runs_json" in repository
     assert "historical_audit_json" in repository
+
+def test_snapshots_capture_complete_immutable_entity_state():
+    schema = (ROOT / "database/schema/001_create_tables.sql").read_text()
+    migration = (ROOT / "database/migrations/003_snapshot_entity_state.sql").read_text()
+    spec = (ROOT / "database/packages/001_mfcx_persistence.pks.sql").read_text()
+    body = (ROOT / "database/packages/002_mfcx_persistence.pkb.sql").read_text()
+    repository = (ROOT / "src/database/oracle_repository.cpp").read_text()
+
+    for table in ("MFCX_SNAPSHOT_EQUIPMENT", "MFCX_SNAPSHOT_PALLET"):
+        assert f"CREATE TABLE {table}" in schema
+        assert f"CREATE TABLE {table}" in migration
+        assert table in repository
+    assert "MFCX_SNAPSHOT_SEQ.NEXTVAL" in repository
+    assert "RECORD_SNAPSHOT_EQUIPMENT" in spec
+    assert "RECORD_SNAPSHOT_PALLET" in spec
+    assert "INSERT INTO MFCX_SNAPSHOT_EQUIPMENT" in body
+    assert "INSERT INTO MFCX_SNAPSHOT_PALLET" in body
+    assert '"equipment":[' in repository
+    assert '"pallets":[' in repository
+    assert "MFCX_SNAPSHOT_SEQ" in schema
