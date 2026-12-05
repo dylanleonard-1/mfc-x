@@ -114,4 +114,5 @@ async def live_updates(websocket: WebSocket) -> None:
         return
 
 dashboard_dir = Path(__file__).resolve().parent.parent / "dashboard"
+app.mount("/static", StaticFiles(directory=dashboard_dir), name="dashboard-static")
 app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
