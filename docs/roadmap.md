@@ -11,7 +11,7 @@ Status vocabulary: **Planned** = design only; **Implemented** = code exists; **T
 | 5 | Simulated devices | Conveyor occupancy/status events and barcode scan validation | Tested in CI |
 | 6 | Fault injection and detection | Repeatable fault events; monitor detects failures; affected conveyor state updated | Tested in CI |
 | 7 | Incident management | Idempotent ticket creation, lifecycle validation, root cause and audit history | Tested in CI |
-| 8 | Simulation orchestration and recovery | Pallet journeys, worker-driven event handling, automatic incident creation, failed-conveyor recovery and alternate routing | Implemented; CI verification pending |
+| 8 | Simulation orchestration and recovery | Pallet journeys, worker-driven event handling, automatic incident creation, failed-conveyor recovery and alternate routing | Tested in CI |
 | 9 | Live monitoring interface | Live equipment/pallet/incident status in a browser dashboard and API | Console dashboard implemented; web dashboard planned |
 | 10 | Oracle and PL/SQL | Persist incidents and simulation state; integration tests against Oracle | Planned |
 | 11 | Quality and portfolio | CI, reproducible benchmarks, documentation, screenshots and demo video | Planned |

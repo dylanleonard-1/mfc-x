@@ -29,4 +29,4 @@ void scanner_rejection_creates_incident(){
  check(monitor.process(e),"rejected scan creates incident");check(incidents.all()[0].asset_id=="SCAN-2","scanner identified as affected asset");
 }
 }
-int main(){try{injected_failure_creates_ticket_and_faults_belt();duplicate_events_are_ignored();lifecycle_and_audit_are_enforced();scanner_rejection_creates_incident();std::cout<<"All fault and incident tests passed.\\n";return 0;}catch(const std::exception& e){std::cerr<<"Test failure: "<<e.what()<<'\\n';return 1;}}
+int main(){try{injected_failure_creates_ticket_and_faults_belt();duplicate_events_are_ignored();lifecycle_and_audit_are_enforced();scanner_rejection_creates_incident();std::cout<<"All fault and incident tests passed.\n";return 0;}catch(const std::exception& e){std::cerr<<"Test failure: "<<e.what()<<'\n';return 1;}}
