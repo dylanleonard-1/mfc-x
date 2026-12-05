@@ -115,6 +115,16 @@ int main(){
  else if(f.size()==4&&f[0]=="INVESTIGATE"){r.investigate_incident(f[1],f[2],f[3]);std::cout<<"{\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
  else if(f.size()==5&&f[0]=="RESOLVE"){r.resolve_incident(f[1],f[2],f[3],f[4]);std::cout<<"{\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
  else if(f.size()==4&&f[0]=="CLOSE"){r.close_incident(f[1],f[2],f[3]);std::cout<<"{\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
+#ifdef MFCX_WITH_ORACLE
+ else if(!f.empty()&&f[0]=="HISTORY_INCIDENTS"&&(f.size()==1||f.size()==2)){
+  if(!repository) throw std::runtime_error("Historical retrieval requires Oracle persistence");
+  std::cout<<repository->historical_incidents_json(f.size()==2?f[1]:std::string{})<<std::endl;
+ }
+ else if(!f.empty()&&f[0]=="HISTORY_SNAPSHOTS"&&(f.size()==1||f.size()==2)){
+  if(!repository) throw std::runtime_error("Historical retrieval requires Oracle persistence");
+  std::cout<<repository->historical_snapshots_json(f.size()==2?f[1]:std::string{})<<std::endl;
+ }
+#endif
  else if(!f.empty()&&f[0]=="STOP"){r.stop();std::cout<<"{\"stopped\":true}"<<std::endl;break;}
  else error("Unknown command or invalid field count");
  }catch(const std::exception& e){error(e.what());}}
