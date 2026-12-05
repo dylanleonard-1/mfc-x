@@ -80,14 +80,14 @@ class SimulationBridge:
 
     def historical_incidents(self, run_id: str, incident_id: str | None = None) -> dict[str, Any]:
         values = (run_id, incident_id) if incident_id else (run_id,)
-        return self._request("HISTORY_INCIDENTS\\t" + self._fields(values))
+        return self._request("HISTORY_INCIDENTS\t" + self._fields(values))
 
     def historical_snapshots(self, run_id: str) -> dict[str, Any]:
-        return self._request("HISTORY_SNAPSHOTS\\t" + self._fields((run_id,)))
+        return self._request("HISTORY_SNAPSHOTS\t" + self._fields((run_id,)))
 
     def historical_audit(self, run_id: str, incident_id: str | None = None) -> dict[str, Any]:
         values = (run_id, incident_id) if incident_id else (run_id,)
-        return self._request("HISTORY_AUDIT\\t" + self._fields(values))
+        return self._request("HISTORY_AUDIT\t" + self._fields(values))
 
     def close(self) -> None:
         with self._lock:
