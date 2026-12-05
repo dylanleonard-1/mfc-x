@@ -51,7 +51,7 @@ add_executable(mfcx_bridge src/bridge_main.cpp)
 target_link_libraries(mfcx_bridge PRIVATE mfc_core)
 if(MFCX_ENABLE_ORACLE)
  target_compile_definitions(mfcx_bridge PRIVATE MFCX_WITH_ORACLE=1)
-endif
+endif()
 include(CTest)
 if(BUILD_TESTING)
     add_executable(mfcx_pallet_tests tests/unit/pallet_tests.cpp)
