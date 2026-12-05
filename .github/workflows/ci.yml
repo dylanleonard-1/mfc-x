@@ -85,6 +85,8 @@ jobs:
           make -C /tmp/odpi
       - name: Configure Oracle-enabled MFC-X
         run: |
-          cmake -S . -B build-oracle -DCMAKE_BUILD_TYPE=Release -DMFCX_ENABLE_ORACLE=ON -DODPI_C_INCLUDE_DIR=/tmp/odpi/include -DODPI_C_LIB_DIR=/tmp/odpi/lib
+          ODPI_LIB_DIR="$(dirname "$(find /tmp/odpi -name 'libodpic.so' -print -quit)")"
+          test -f "$ODPI_LIB_DIR/libodpic.so"
+          cmake -S . -B build-oracle -DCMAKE_BUILD_TYPE=Release -DMFCX_ENABLE_ORACLE=ON -DODPI_C_INCLUDE_DIR=/tmp/odpi/include -DODPI_C_LIB_DIR="$ODPI_LIB_DIR"
       - name: Compile Oracle-enabled MFC-X
         run: cmake --build build-oracle --parallel 2
