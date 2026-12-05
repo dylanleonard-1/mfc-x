@@ -16,7 +16,15 @@ The database schema, package scripts, installation steps and verification querie
 
 ## Historical reads
 
-The API exposes read-only Oracle history at `GET /api/v1/history/incidents`, `GET /api/v1/history/incidents/{incident_id}` and `GET /api/v1/history/snapshots`. Incident responses include run identity and the ordered investigation/resolution/closure audit trail. Snapshot responses expose timestamped event-counter records and can be filtered by run ID. The snapshot table does not store pallet/equipment payloads, so these records are not full-state snapshots.
+Read-only REST endpoints expose a run catalog and run-scoped history:
+
+- `GET /api/v1/history/runs`
+- `GET /api/v1/history/runs/{run_id}/snapshots`
+- `GET /api/v1/history/runs/{run_id}/incidents`
+- `GET /api/v1/history/runs/{run_id}/incidents/{incident_id}`
+- `GET /api/v1/history/runs/{run_id}/audit` (optional `incident_id` filter)
+
+Incident and audit responses retain run identity, avoiding ambiguity when incident IDs repeat across runs. Snapshot responses contain timestamped event-counter records, not complete pallet/equipment snapshots.
 
 ## Current boundaries
 
