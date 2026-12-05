@@ -151,4 +151,146 @@ function openIncidentAction(incident) {
   };
   dialog.showModal();
 }
+
+let historyRuns = [];
+let selectedHistoryRun = null;
+let selectedHistoryIncident = null;
+async function loadHistory() {
+  const button=$("history-refresh");button.disabled=true;
+  $("history-run-list").replaceChildren(make("div","empty-state","Loading run history from Oracle…"));
+  try {
+    const result=await api("/api/v1/history/runs");
+    historyRuns=result.runs||[];
+    $("history-run-count").textContent=historyRuns.length+" runs";
+    renderHistoryRuns();
+    if(!historyRuns.length){
+      $("history-run-list").replaceChildren(make("div","empty-state","No historical runs were found."));
+      clearHistoryDetails("No archived runs available.");
+    } else if(selectedHistoryRun && historyRuns.some(run=>run.run_id===selectedHistoryRun)){
+      await selectHistoryRun(selectedHistoryRun);
+    } else {
+      await selectHistoryRun(historyRuns[0].run_id);
+    }
+  } catch(error) {
+    $("history-run-list").replaceChildren(make("div","empty-state","Unable to load history: "+error.message));
+    toast("History retrieval failed: "+error.message,true);
+  } finally {button.disabled=false;}
+}
+function clearHistoryDetails(message) {
+  selectedHistoryRun=null;selectedHistoryIncident=null;
+  $("history-selected-run").textContent="NO RUN SELECTED";
+  $("history-run-meta").textContent="—";
+  for(const id of ["history-incident-list","history-snapshot-list","history-audit-list"]){
+    $(id).replaceChildren(make("div","empty-state",message));
+  }
+  $("history-audit-title").textContent="INVESTIGATION & RESOLUTION HISTORY";
+}
+function renderHistoryRuns() {
+  const root=$("history-run-list");root.replaceChildren();
+  historyRuns.forEach(run=>{
+    const button=make("button","history-run"+(run.run_id===selectedHistoryRun?" selected":""));
+    button.type="button";
+    const top=make("span","history-run-top");
+    top.append(make("strong","mono",run.run_id),pill(run.status));
+    const stats=make("span","history-run-stats",
+      new Date(run.started_at).toLocaleString()+" · "+run.snapshot_count+" snapshots · "+run.incident_count+" incidents");
+    button.append(top,stats);
+    button.addEventListener("click",()=>selectHistoryRun(run.run_id));
+    root.append(button);
+  });
+}
+async function selectHistoryRun(runId) {
+  selectedHistoryRun=runId;selectedHistoryIncident=null;renderHistoryRuns();
+  $("history-selected-run").textContent=runId;
+  const run=historyRuns.find(item=>item.run_id===runId);
+  $("history-run-meta").textContent=run?run.status+" · Started "+new Date(run.started_at).toLocaleString():"";
+  $("history-incident-list").replaceChildren(make("div","empty-state","Loading incidents…"));
+  $("history-snapshot-list").replaceChildren(make("div","empty-state","Loading snapshots…"));
+  $("history-audit-list").replaceChildren(make("div","empty-state","Select an incident to view its audit trail."));
+  try {
+    const [incidentResult,snapshotResult]=await Promise.all([
+      api("/api/v1/history/runs/"+encodeURIComponent(runId)+"/incidents"),
+      api("/api/v1/history/runs/"+encodeURIComponent(runId)+"/snapshots")
+    ]);
+    if(selectedHistoryRun!==runId)return;
+    renderHistoryIncidents(incidentResult.incidents||[]);
+    renderHistorySnapshots(snapshotResult.snapshots||[]);
+  } catch(error) {
+    $("history-incident-list").replaceChildren(make("div","empty-state","Unable to retrieve run records: "+error.message));
+    $("history-snapshot-list").replaceChildren(make("div","empty-state","Unable to retrieve snapshots."));
+    toast("Unable to load run "+runId+": "+error.message,true);
+  }
+}
+function renderHistoryIncidents(items) {
+  const root=$("history-incident-list");root.replaceChildren();
+  if(!items.length){root.append(make("div","empty-state","No incidents recorded for this run."));return;}
+  items.forEach(incident=>{
+    const button=make("button","history-incident"+(selectedHistoryIncident===incident.incident_id?" selected":""));
+    button.type="button";
+    const head=make("span","history-incident-head");
+    head.append(make("strong","mono",incident.incident_id),pill(incident.severity),pill(incident.status));
+    button.append(head,make("span","history-incident-title",incident.title||incident.description||"Incident"));
+    button.addEventListener("click",()=>selectHistoryIncident(incident));
+    root.append(button);
+  });
+}
+function renderHistorySnapshots(items) {
+  const root=$("history-snapshot-list");root.replaceChildren();
+  if(!items.length){root.append(make("div","empty-state","No snapshots recorded for this run."));return;}
+  items.forEach(snapshot=>{
+    const row=make("div","history-snapshot");
+    row.append(make("strong","mono","#"+snapshot.snapshot_id),
+      make("span","history-snapshot-time",new Date(snapshot.captured_at).toLocaleString()),
+      make("span","subtle",Number(snapshot.events_processed).toLocaleString()+" events processed"));
+    root.append(row);
+  });
+}
+async function selectHistoryIncident(incident) {
+  const runId=selectedHistoryRun;
+  selectedHistoryIncident=incident.incident_id;
+  renderHistoryIncidentsForSelection();
+  $("history-audit-title").textContent="AUDIT · "+incident.incident_id;
+  $("history-audit-list").replaceChildren(make("div","empty-state","Loading investigation history…"));
+  try {
+    const [detailResult,auditResult]=await Promise.all([
+      api("/api/v1/history/runs/"+encodeURIComponent(runId)+"/incidents/"+encodeURIComponent(incident.incident_id)),
+      api("/api/v1/history/runs/"+encodeURIComponent(runId)+"/audit?incident_id="+encodeURIComponent(incident.incident_id))
+    ]);
+    if(selectedHistoryRun!==runId||selectedHistoryIncident!==incident.incident_id)return;
+    const detail=(detailResult.incidents||[])[0]||incident;
+    renderHistoryIncidentDetail(detail,auditResult.audit||[]);
+  } catch(error) {
+    $("history-audit-list").replaceChildren(make("div","empty-state","Unable to load incident history: "+error.message));
+  }
+}
+function renderHistoryIncidentsForSelection() {
+  const root=$("history-incident-list");
+  root.querySelectorAll(".history-incident").forEach(node=>node.classList.remove("selected"));
+  const buttons=[...root.querySelectorAll(".history-incident")];
+  const index=buttons.findIndex(node=>node.querySelector(".mono")?.textContent===selectedHistoryIncident);
+  if(index>=0)buttons[index].classList.add("selected");
+}
+function renderHistoryIncidentDetail(incident,audit) {
+  const root=$("history-audit-list");root.replaceChildren();
+  const summary=make("div","history-incident-summary");
+  summary.append(make("div","history-detail-title",incident.title||incident.description||"Incident"),
+    make("div","history-detail-description",incident.description||""),
+    make("div","history-detail-meta","Asset "+(incident.asset_id||"—")+" · Created "+new Date(incident.created_at).toLocaleString()));
+  if(incident.root_cause)summary.append(make("div","history-resolution-field","ROOT CAUSE · "+incident.root_cause));
+  if(incident.resolution)summary.append(make("div","history-resolution-field","RESOLUTION · "+incident.resolution));
+  root.append(summary);
+  if(!audit.length){root.append(make("div","empty-state","No investigation or resolution audit entries recorded."));return;}
+  const timeline=make("div","history-timeline");
+  audit.forEach(entry=>{
+    const item=make("div","history-timeline-item");
+    item.append(make("span","history-timeline-time",new Date(entry.occurred_at).toLocaleString()),
+      make("strong","history-timeline-action",entry.action),
+      make("span","history-timeline-actor","by "+entry.actor),
+      make("p","history-timeline-detail",entry.detail));
+    timeline.append(item);
+  });
+  root.append(timeline);
+}
+$("history-refresh").addEventListener("click",loadHistory);
+
 refresh();connectSocket();
