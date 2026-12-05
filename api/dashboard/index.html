@@ -16,6 +16,7 @@
       <a class="nav-item" href="#equipment"><span class="nav-icon">⇄</span> Equipment</a>
       <a class="nav-item" href="#pallets"><span class="nav-icon">▤</span> Pallet tracking</a>
       <a class="nav-item" href="#incidents"><span class="nav-icon">◎</span> Incidents <span class="nav-count" id="nav-open-count">0</span></a>
+      <a class="nav-item" href="#history"><span class="nav-icon">◷</span> History</a>
       <div class="sidebar-bottom">
         <div class="engine-card"><div class="engine-heading"><span class="pulse-dot"></span> ENGINE STATUS</div><strong id="engine-status">Connecting</strong><small id="last-updated">Waiting for first snapshot</small></div>
         <div class="sidebar-foot">MFC-X SIMULATION<br>EDUCATIONAL ENVIRONMENT</div>
@@ -63,6 +64,34 @@
       <section class="panel table-panel incidents-panel" id="incidents">
         <div class="panel-heading"><div><div class="eyebrow">SERVICE MANAGEMENT</div><h2>Incident queue</h2></div><div class="heading-right"><select id="incident-filter" class="filter-select"><option value="ALL">All statuses</option><option>OPEN</option><option>INVESTIGATING</option><option>RESOLVED</option><option>CLOSED</option></select><span class="subtle" id="incident-count">— records</span></div></div>
         <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>DESCRIPTION</th><th>ASSET</th><th>SEVERITY</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="incident-table"><tr><td colspan="6" class="empty-cell">No incident data yet.</td></tr></tbody></table></div>
+      </section>
+
+      <section class="panel history-panel" id="history">
+        <div class="panel-heading"><div><div class="eyebrow">READ-ONLY ARCHIVE</div><h2>Simulation history</h2></div><button class="button button-secondary" id="history-refresh">↻ Load history</button></div>
+        <p class="history-note">Archived runs and their records are read-only. Selecting a run does not resume or modify it.</p>
+        <div class="history-layout">
+          <div class="history-column">
+            <div class="history-subheading"><span>PREVIOUS RUNS</span><span class="subtle" id="history-run-count">Not loaded</span></div>
+            <div class="history-run-list" id="history-run-list"><div class="empty-state">Select “Load history” to retrieve runs from Oracle.</div></div>
+          </div>
+          <div class="history-details">
+            <div class="history-subheading"><span id="history-selected-run">SELECT A RUN</span><span class="subtle" id="history-run-meta">—</span></div>
+            <div class="history-detail-grid">
+              <div class="history-record">
+                <div class="history-subheading">INCIDENTS</div>
+                <div class="history-incident-list" id="history-incident-list"><div class="empty-state">Choose a run to inspect its incidents.</div></div>
+              </div>
+              <div class="history-record">
+                <div class="history-subheading">SNAPSHOTS</div>
+                <div class="history-snapshot-list" id="history-snapshot-list"><div class="empty-state">Run snapshots will appear here.</div></div>
+              </div>
+            </div>
+            <div class="history-audit">
+              <div class="history-subheading"><span id="history-audit-title">INVESTIGATION & RESOLUTION HISTORY</span><span class="subtle">READ ONLY</span></div>
+              <div id="history-audit-list" class="history-audit-list"><div class="empty-state">Select an incident to view its audit trail.</div></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <footer class="footer"><span>MFC-X MATERIAL FLOW CONTROL SIMULATOR</span><span>SIMULATED DATA · NOT CONNECTED TO INDUSTRIAL EQUIPMENT</span></footer>
