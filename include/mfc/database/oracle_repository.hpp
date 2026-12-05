@@ -16,7 +16,9 @@ public:
  OracleRepository& operator=(const OracleRepository&)=delete;
  void persist_snapshot(const std::string& run_id, const simulation::RuntimeSnapshot& snapshot);
  std::optional<RecoveredSimulation> load_latest_active_run();
- std::string historical_incidents_json(const std::string& incident_id = {});
+ std::string historical_runs_json();
+ std::string historical_incidents_json(const std::string& run_id = {}, const std::string& incident_id = {});
+ std::string historical_audit_json(const std::string& run_id, const std::string& incident_id = {});
  std::string historical_snapshots_json(const std::string& run_id = {});
 private:
  struct Impl;
