@@ -75,6 +75,18 @@ class SimulationBridge:
     def close_incident(self, incident_id: str, actor: str, note: str) -> dict[str, Any]:
         return self._request("CLOSE\t" + self._fields((incident_id, actor, note)))
 
+    def historical_incidents(self, incident_id: str | None = None) -> dict[str, Any]:
+        command = "HISTORY_INCIDENTS"
+        if incident_id:
+            command += "\\t" + self._fields((incident_id,))
+        return self._request(command)
+
+    def historical_snapshots(self, run_id: str | None = None) -> dict[str, Any]:
+        command = "HISTORY_SNAPSHOTS"
+        if run_id:
+            command += "\\t" + self._fields((run_id,))
+        return self._request(command)
+
     def close(self) -> None:
         with self._lock:
             process = self._process
