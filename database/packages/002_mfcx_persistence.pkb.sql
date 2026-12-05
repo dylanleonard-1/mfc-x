@@ -4,8 +4,8 @@ CREATE OR REPLACE PACKAGE BODY MFCX_PERSISTENCE AS
         MERGE INTO MFCX_SIMULATION_RUN target
         USING (SELECT p_run_id AS run_id FROM dual) source
         ON (target.RUN_ID = source.run_id)
-        WHEN MATCHED THEN UPDATE SET target.LAST_SEEN_AT = SYSTIMESTAMP
-        WHEN NOT MATCHED THEN INSERT (RUN_ID) VALUES (source.run_id);
+        WHEN MATCHED THEN UPDATE SET target.LAST_SEEN_AT = SYSTIMESTAMP, target.RUN_STATUS = 'ACTIVE'
+        WHEN NOT MATCHED THEN INSERT (RUN_ID, RUN_STATUS) VALUES (source.run_id, 'ACTIVE');
     END TOUCH_RUN;
 
     PROCEDURE RECORD_SNAPSHOT(p_run_id IN VARCHAR2, p_events_processed IN NUMBER, p_events_pending IN NUMBER) IS
@@ -17,26 +17,27 @@ CREATE OR REPLACE PACKAGE BODY MFCX_PERSISTENCE AS
     PROCEDURE UPSERT_EQUIPMENT(p_run_id IN VARCHAR2, p_id IN VARCHAR2, p_status IN VARCHAR2, p_occupancy IN NUMBER, p_capacity IN NUMBER) IS
     BEGIN
         MERGE INTO MFCX_EQUIPMENT target
-        USING (SELECT p_id id FROM dual) source
-        ON (target.EQUIPMENT_ID = source.id)
+        USING (SELECT p_run_id run_id, p_id id FROM dual) source
+        ON (target.RUN_ID = source.run_id AND target.EQUIPMENT_ID = source.id)
         WHEN MATCHED THEN UPDATE SET
             target.STATUS = p_status, target.OCCUPANCY = p_occupancy,
             target.CAPACITY = p_capacity, target.LAST_SEEN_AT = SYSTIMESTAMP
-        WHEN NOT MATCHED THEN INSERT (EQUIPMENT_ID, STATUS, OCCUPANCY, CAPACITY)
-            VALUES (p_id, p_status, p_occupancy, p_capacity);
+        WHEN NOT MATCHED THEN INSERT (RUN_ID, EQUIPMENT_ID, STATUS, OCCUPANCY, CAPACITY)
+            VALUES (p_run_id, p_id, p_status, p_occupancy, p_capacity);
     END UPSERT_EQUIPMENT;
 
     PROCEDURE UPSERT_PALLET(p_run_id IN VARCHAR2, p_id IN VARCHAR2, p_destination IN VARCHAR2, p_station IN VARCHAR2, p_status IN VARCHAR2, p_conveyor IN VARCHAR2, p_exception_reason IN VARCHAR2) IS
     BEGIN
         MERGE INTO MFCX_PALLET target
-        USING (SELECT p_id id FROM dual) source
-        ON (target.PALLET_ID = source.id)
+        USING (SELECT p_run_id run_id, p_id id FROM dual) source
+        ON (target.RUN_ID = source.run_id AND target.PALLET_ID = source.id)
         WHEN MATCHED THEN UPDATE SET
             target.DESTINATION = p_destination, target.CURRENT_STATION = p_station,
             target.STATUS = p_status, target.ACTIVE_CONVEYOR = p_conveyor,
-            target.LAST_SEEN_AT = SYSTIMESTAMP
-        WHEN NOT MATCHED THEN INSERT (PALLET_ID, DESTINATION, CURRENT_STATION, STATUS, ACTIVE_CONVEYOR)
-            VALUES (p_id, p_destination, p_station, p_status, p_conveyor);
+            target.EXCEPTION_REASON = p_exception_reason, target.LAST_SEEN_AT = SYSTIMESTAMP
+        WHEN NOT MATCHED THEN INSERT
+            (RUN_ID, PALLET_ID, DESTINATION, CURRENT_STATION, STATUS, ACTIVE_CONVEYOR, EXCEPTION_REASON)
+            VALUES (p_run_id, p_id, p_destination, p_station, p_status, p_conveyor, p_exception_reason);
     END UPSERT_PALLET;
 
     PROCEDURE UPSERT_INCIDENT(
