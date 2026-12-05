@@ -1,4 +1,6 @@
 #include "mfc/routing/route_planner.hpp"
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <queue>
