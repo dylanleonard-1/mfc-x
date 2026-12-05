@@ -100,24 +100,40 @@ def close_incident(incident_id: str, request: CloseRequest) -> dict[str, Any]:
     bridge = require_bridge()
     return bridge_action(lambda: bridge.bridge.close_incident(incident_id, request.actor, request.verification_note))
 
-@app.get("/api/v1/history/incidents")
-def historical_incidents() -> dict[str, Any]:
+@app.get("/api/v1/history/runs")
+def historical_runs() -> dict[str, Any]:
     bridge = require_bridge()
-    return bridge_action(lambda: bridge.bridge.historical_incidents())
+    return bridge_action(lambda: bridge.bridge.historical_runs())
 
-@app.get("/api/v1/history/incidents/{incident_id}")
-def historical_incident(incident_id: str) -> dict[str, Any]:
-    if not incident_id or len(incident_id) > 100:
-        raise HTTPException(status_code=422, detail="Incident ID must be 1-100 characters")
-    bridge = require_bridge()
-    return bridge_action(lambda: bridge.bridge.historical_incidents(incident_id))
-
-@app.get("/api/v1/history/snapshots")
-def historical_snapshots(run_id: str | None = None) -> dict[str, Any]:
-    if run_id is not None and (not run_id or len(run_id) > 100):
+@app.get("/api/v1/history/runs/{run_id}/snapshots")
+def historical_run_snapshots(run_id: str) -> dict[str, Any]:
+    if not run_id or len(run_id) > 100:
         raise HTTPException(status_code=422, detail="Run ID must be 1-100 characters")
     bridge = require_bridge()
     return bridge_action(lambda: bridge.bridge.historical_snapshots(run_id))
+
+@app.get("/api/v1/history/runs/{run_id}/incidents")
+def historical_run_incidents(run_id: str) -> dict[str, Any]:
+    if not run_id or len(run_id) > 100:
+        raise HTTPException(status_code=422, detail="Run ID must be 1-100 characters")
+    bridge = require_bridge()
+    return bridge_action(lambda: bridge.bridge.historical_incidents(run_id))
+
+@app.get("/api/v1/history/runs/{run_id}/incidents/{incident_id}")
+def historical_run_incident(run_id: str, incident_id: str) -> dict[str, Any]:
+    if not run_id or len(run_id) > 100 or not incident_id or len(incident_id) > 100:
+        raise HTTPException(status_code=422, detail="Run ID and incident ID must be 1-100 characters")
+    bridge = require_bridge()
+    return bridge_action(lambda: bridge.bridge.historical_incidents(run_id, incident_id))
+
+@app.get("/api/v1/history/runs/{run_id}/audit")
+def historical_run_audit(run_id: str, incident_id: str | None = None) -> dict[str, Any]:
+    if not run_id or len(run_id) > 100:
+        raise HTTPException(status_code=422, detail="Run ID must be 1-100 characters")
+    if incident_id is not None and (not incident_id or len(incident_id) > 100):
+        raise HTTPException(status_code=422, detail="Incident ID must be 1-100 characters")
+    bridge = require_bridge()
+    return bridge_action(lambda: bridge.bridge.historical_audit(run_id, incident_id))
 
 @app.websocket("/ws")
 async def live_updates(websocket: WebSocket) -> None:
