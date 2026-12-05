@@ -28,4 +28,4 @@ Incident and audit responses retain run identity, avoiding ambiguity when incide
 
 ## Current boundaries
 
-The bridge starts the sample A/B/C/D warehouse topology. A new unique simulation run ID is generated at startup unless MFCX_SIMULATION_RUN_ID is set. Oracle retains historical snapshots and incident audit rows; equipment and pallet tables hold latest state. Historical incident and snapshot retrieval is available through the REST API; the dashboard does not yet render a history browser. Authentication, durable event delivery, connection pooling and production deployment hardening remain future work.
+The bridge starts the sample A/B/C/D warehouse topology. A new unique simulation run ID is generated at startup unless MFCX_SIMULATION_RUN_ID is set. Oracle retains immutable full-state snapshots, incident audit rows and latest-state equipment/pallet tables. The dashboard history browser can inspect historical runs, incidents, audit entries and captured pallet/equipment state without mutating those runs. Authentication, durable event delivery, connection pooling and production deployment hardening remain future work.
