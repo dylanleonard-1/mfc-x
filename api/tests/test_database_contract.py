@@ -53,3 +53,20 @@ def test_recovery_schema_is_run_scoped_and_migratable():
     assert "RUN_STATUS='ACTIVE'" in repository
     assert "PROCEDURE UPSERT_EQUIPMENT(p_run_id" in package
     assert "PROCEDURE UPSERT_PALLET(p_run_id" in package
+
+def test_equipment_and_pallet_upserts_are_isolated_per_run():
+    body = (ROOT / "database/packages/002_mfcx_persistence.pkb.sql").read_text()
+    repository = (ROOT / "src/database/oracle_repository.cpp").read_text()
+    schema = (ROOT / "database/schema/001_create_tables.sql").read_text()
+
+    equipment_merge = body.split("PROCEDURE UPSERT_EQUIPMENT", 1)[1].split("END UPSERT_EQUIPMENT;", 1)[0]
+    pallet_merge = body.split("PROCEDURE UPSERT_PALLET", 1)[1].split("END UPSERT_PALLET;", 1)[0]
+
+    assert "target.RUN_ID = source.run_id AND target.EQUIPMENT_ID = source.id" in equipment_merge
+    assert "target.RUN_ID = source.run_id AND target.PALLET_ID = source.id" in pallet_merge
+    assert "INSERT (RUN_ID, EQUIPMENT_ID" in equipment_merge
+    assert "INSERT (RUN_ID, PALLET_ID" in pallet_merge
+    assert '("p_run_id",run_id)' in repository
+    assert "FOREIGN KEY (RUN_ID)" in schema
+    assert "PRIMARY KEY (RUN_ID, EQUIPMENT_ID)" in schema
+    assert "PRIMARY KEY (RUN_ID, PALLET_ID)" in schema
