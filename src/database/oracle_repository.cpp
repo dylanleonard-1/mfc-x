@@ -31,7 +31,11 @@ std::chrono::system_clock::time_point parse_timestamp(const std::string& value) 
  std::tm tm{}; std::istringstream input(value);
  input>>std::get_time(&tm,"%Y-%m-%dT%H:%M:%S");
  if(input.fail()) throw std::runtime_error("Invalid timestamp returned by Oracle: "+value);
+#ifdef _WIN32
+ auto result=std::chrono::system_clock::from_time_t(_mkgmtime(&tm));
+#else
  auto result=std::chrono::system_clock::from_time_t(timegm(&tm));
+#endif
  const auto dot=value.find('.');
  if(dot!=std::string::npos) {
   std::string digits=value.substr(dot+1,6);
