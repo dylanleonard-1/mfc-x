@@ -24,7 +24,7 @@ Read-only REST endpoints expose a run catalog and run-scoped history:
 - `GET /api/v1/history/runs/{run_id}/incidents/{incident_id}`
 - `GET /api/v1/history/runs/{run_id}/audit` (optional `incident_id` filter)
 
-Incident and audit responses retain run identity, avoiding ambiguity when incident IDs repeat across runs. Snapshot responses contain timestamped event-counter records, not complete pallet/equipment snapshots.
+Incident and audit responses retain run identity, avoiding ambiguity when incident IDs repeat across runs. Snapshot responses include timestamped event counters and complete immutable equipment and pallet arrays captured at that point in the run.
 
 ## Current boundaries
 
