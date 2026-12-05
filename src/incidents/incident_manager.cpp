@@ -1,4 +1,5 @@
 #include "mfc/incidents/incident_manager.hpp"
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
