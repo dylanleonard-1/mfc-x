@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 namespace mfc::database {
 namespace {
@@ -289,19 +290,57 @@ std::string OracleRepository::historical_audit_json(const std::string& run_id,co
 }
 std::string OracleRepository::historical_snapshots_json(const std::string& run_id) {
  if(run_id.empty()) throw std::invalid_argument("Run ID is required for snapshot history");
- std::ostringstream out; out << "{\"snapshots\":[";
- bool first=true;
+ struct SnapshotRow { std::string id,run,at,processed,pending; };
+ std::vector<SnapshotRow> snapshots;
  impl_->query(
   "SELECT TO_CHAR(SNAPSHOT_ID),RUN_ID,"
   "TO_CHAR(CAPTURED_AT,'YYYY-MM-DD\"T\"HH24:MI:SS.FF6TZH:TZM'),"
   "TO_CHAR(EVENTS_PROCESSED),TO_CHAR(EVENTS_PENDING) FROM MFCX_SIMULATION_SNAPSHOT "
   "WHERE RUN_ID=:p_run_id ORDER BY CAPTURED_AT DESC,SNAPSHOT_ID DESC FETCH FIRST 500 ROWS ONLY",
   {{"p_run_id",run_id}},[&](const auto& row) {
-   if(!first) out << ','; first=false;
-   out << "{\"snapshot_id\":" << json_string(row.at(0)) << ",\"run_id\":" << json_string(row.at(1))
-       << ",\"captured_at\":" << json_string(row.at(2)) << ",\"events_processed\":" << row.at(3)
-       << ",\"events_pending\":" << row.at(4) << '}';
+   snapshots.push_back({row.at(0),row.at(1),row.at(2),row.at(3),row.at(4)});
   });
+ std::unordered_map<std::string,std::vector<std::vector<std::string>>> equipment,pallets;
+ impl_->query(
+  "SELECT TO_CHAR(SNAPSHOT_ID),EQUIPMENT_ID,STATUS,TO_CHAR(OCCUPANCY),TO_CHAR(CAPACITY) "
+  "FROM MFCX_SNAPSHOT_EQUIPMENT WHERE RUN_ID=:p_run_id ORDER BY SNAPSHOT_ID DESC,EQUIPMENT_ID",
+  {{"p_run_id",run_id}},[&](const auto& row) {
+   equipment[row.at(0)].push_back({row.at(1),row.at(2),row.at(3),row.at(4)});
+  });
+ impl_->query(
+  "SELECT TO_CHAR(SNAPSHOT_ID),PALLET_ID,DESTINATION,CURRENT_STATION,STATUS,"
+  "NVL(ACTIVE_CONVEYOR,' '),NVL(EXCEPTION_REASON,' ') FROM MFCX_SNAPSHOT_PALLET "
+  "WHERE RUN_ID=:p_run_id ORDER BY SNAPSHOT_ID DESC,PALLET_ID",
+  {{"p_run_id",run_id}},[&](const auto& row) {
+   pallets[row.at(0)].push_back({row.at(1),row.at(2),row.at(3),row.at(4),
+                                  row.at(5)==" "?std::string{}:row.at(5),
+                                  row.at(6)==" "?std::string{}:row.at(6)});
+  });
+ std::ostringstream out; out << "{\"snapshots\":[";
+ for(std::size_t i=0;i<snapshots.size();++i) {
+  const auto& snapshot=snapshots[i]; if(i) out << ',';
+  out << "{\"snapshot_id\":" << json_string(snapshot.id)
+      << ",\"run_id\":" << json_string(snapshot.run)
+      << ",\"captured_at\":" << json_string(snapshot.at)
+      << ",\"events_processed\":" << snapshot.processed
+      << ",\"events_pending\":" << snapshot.pending << ",\"equipment\":[";
+  bool first=true;
+  for(const auto& item:equipment[snapshot.id]) {
+   if(!first) out << ','; first=false;
+   out << "{\"id\":" << json_string(item.at(0)) << ",\"status\":" << json_string(item.at(1))
+       << ",\"occupancy\":" << item.at(2) << ",\"capacity\":" << item.at(3) << '}';
+  }
+  out << "],\"pallets\":[";
+  first=true;
+  for(const auto& item:pallets[snapshot.id]) {
+   if(!first) out << ','; first=false;
+   out << "{\"id\":" << json_string(item.at(0)) << ",\"destination\":" << json_string(item.at(1))
+       << ",\"current_station\":" << json_string(item.at(2)) << ",\"status\":" << json_string(item.at(3))
+       << ",\"active_conveyor\":" << json_string(item.at(4))
+       << ",\"exception_reason\":" << json_string(item.at(5)) << '}';
+  }
+  out << "]}";
+ }
  out << "]}"; return out.str();
 }
 
