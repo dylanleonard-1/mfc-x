@@ -14,6 +14,7 @@ public:
  void dispatch();
  void deliver();
  void mark_exception(std::string reason);
+ void restore_state(PalletStatus status, std::string exception_reason = {});
 private:
  std::string id_;
  std::string destination_;
