@@ -21,13 +21,13 @@ Each snapshot persistence operation is one transaction. The PL/SQL package does 
 | Table | Purpose |
 |---|---|
 | MFCX_SIMULATION_RUN | One named simulation run and last-seen timestamp |
-| MFCX_SIMULATION_SNAPSHOT | Durable point-in-time event counters for each persisted snapshot |
+| MFCX_SIMULATION_SNAPSHOT | Durable point-in-time event counters for each persisted snapshot |\n| MFCX_SNAPSHOT_EQUIPMENT | Immutable equipment state captured for each snapshot |\n| MFCX_SNAPSHOT_PALLET | Immutable pallet state captured for each snapshot |
 | MFCX_EQUIPMENT | Latest known status, occupancy, capacity and last-seen time for each conveyor |
 | MFCX_PALLET | Latest known pallet status, current station, destination and active conveyor |
 | MFCX_INCIDENT | Incident identity, deduplication key, severity, lifecycle state, root cause and resolution |
 | MFCX_INCIDENT_AUDIT | Append-only incident workflow history with actor, action, detail and timestamp |
 
-Repeated snapshots update the current equipment and pallet rows. Snapshot rows and incident audit rows are retained as history. Incident audit writes are idempotent on incident, timestamp, action and actor, so persisting the same runtime snapshot again does not duplicate an audit event.
+Every persisted snapshot receives a unique snapshot ID and stores a complete copy of the runtime's equipment and pallet collections in MFCX_SNAPSHOT_EQUIPMENT and MFCX_SNAPSHOT_PALLET. These child rows are immutable; the separate MFCX_EQUIPMENT and MFCX_PALLET tables continue to hold each run's latest state for fast recovery. Snapshot rows and incident audit rows are retained as history. Incident audit writes are idempotent on incident, timestamp, action and actor, so persisting the same runtime snapshot again does not duplicate an audit event.
 
 ## 1. Start Oracle Database Free
 
@@ -48,7 +48,7 @@ From the repository root, connect as that application user and run:
     cd database
     sqlplus MFCX_APP@//localhost:1521/FREEPDB1 @install.sql
 
-The command assumes that you created MFCX_APP and that FREEPDB1 is the service name in your environment. SQL*Plus will prompt for the password. The installer runs the table DDL and compiles the package specification and body in order. For an existing installation created before run-scoped recovery, back up the schema and apply `@migrations/002_run_scoped_recovery.sql` before reinstalling the updated package specification and body with `@packages/001_mfcx_persistence.pks.sql` and `@packages/002_mfcx_persistence.pkb.sql`.
+The command assumes that you created MFCX_APP and that FREEPDB1 is the service name in your environment. SQL*Plus will prompt for the password. The installer runs the table DDL and compiles the package specification and body in order. For an existing installation created before run-scoped recovery, back up the schema and apply `@migrations/002_run_scoped_recovery.sql`, then `@migrations/003_snapshot_entity_state.sql`, before reinstalling the updated package specification and body with `@packages/001_mfcx_persistence.pks.sql` and `@packages/002_mfcx_persistence.pkb.sql`.
 
 Verify package compilation and tables:
 
@@ -115,12 +115,12 @@ Stop and restart the API using the same database without setting `MFCX_SIMULATIO
 The read-only history endpoints query Oracle through the C++ bridge:
 
 - `GET /api/v1/history/runs` lists prior and current runs with status, start/last-seen timestamps, snapshot count and incident count.
-- `GET /api/v1/history/runs/{run_id}/snapshots` returns up to 500 timestamped event-counter snapshots for one run.
+- `GET /api/v1/history/runs/{run_id}/snapshots` returns up to 500 timestamped snapshots for one run, including the complete equipment and pallet state captured in each snapshot.
 - `GET /api/v1/history/runs/{run_id}/incidents` lists incidents for one run.
 - `GET /api/v1/history/runs/{run_id}/incidents/{incident_id}` returns one run-specific incident.
 - `GET /api/v1/history/runs/{run_id}/audit` returns the run's audit trail; add `?incident_id={incident_id}` to filter to one incident.
 
-The run ID is part of every run-scoped query because incident and entity identifiers can recur across runs. Snapshot history currently contains capture time and event counters, not full pallet/equipment state. Equipment and pallet tables retain only each run's latest state, so they cannot reconstruct their values at an earlier snapshot time. All history endpoints are read-only and require Oracle to be enabled.
+The run ID is part of every run-scoped query because incident and entity identifiers can recur across runs. Each snapshot contains capture time, event counters, and immutable arrays of equipment (status, occupancy, capacity) and pallets (destination, station, status, active conveyor, exception reason). Historical state is read from the snapshot child tables rather than inferred from the latest-state tables. All history endpoints are read-only and require Oracle to be enabled.
 
 ## Transaction and failure behavior
 
