@@ -69,7 +69,7 @@ def test_equipment_and_pallet_upserts_are_isolated_per_run():
     assert "target.RUN_ID = source.run_id AND target.EQUIPMENT_ID = source.id" in equipment_merge
     assert "target.RUN_ID = source.run_id AND target.PALLET_ID = source.id" in pallet_merge
     assert "INSERT (RUN_ID, EQUIPMENT_ID" in equipment_merge
-    assert "INSERT (RUN_ID, PALLET_ID" in pallet_merge
+    assert "INSERT (RUN_ID, PALLET_ID" in " ".join(pallet_merge.split())
     assert '("p_run_id",run_id)' in repository
     assert "FOREIGN KEY (RUN_ID)" in schema
     assert "PRIMARY KEY (RUN_ID, EQUIPMENT_ID)" in schema
@@ -80,7 +80,7 @@ def test_oracle_history_queries_are_run_scoped_and_audited():
     bridge = (ROOT / "src/bridge_main.cpp").read_text()
     api = (ROOT / "api/mfc_api/main.py").read_text()
     assert "historical_incidents_json" in repository
-    assert "FROM MFCX_INCIDENT_AUDIT WHERE RUN_ID=:p_run_id AND INCIDENT_ID=:p_incident_id" in repository
+    assert " ".join("FROM MFCX_INCIDENT_AUDIT WHERE RUN_ID=:p_run_id AND INCIDENT_ID=:p_incident_id".split()) in " ".join(repository.split())
     assert "FROM MFCX_SIMULATION_SNAPSHOT" in repository
     assert "HISTORY_INCIDENTS" in bridge
     assert "HISTORY_SNAPSHOTS" in bridge
@@ -107,6 +107,6 @@ def test_snapshots_capture_complete_immutable_entity_state():
     assert "RECORD_SNAPSHOT_PALLET" in spec
     assert "INSERT INTO MFCX_SNAPSHOT_EQUIPMENT" in body
     assert "INSERT INTO MFCX_SNAPSHOT_PALLET" in body
-    assert '"equipment":[' in repository
-    assert '"pallets":[' in repository
+    assert '"equipment\\":[' in repository
+    assert '"pallets\\":[' in repository
     assert "MFCX_SNAPSHOT_SEQ" in schema
