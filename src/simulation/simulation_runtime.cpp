@@ -45,6 +45,40 @@ void SimulationRuntime::add_pallet(std::string id,std::string origin,std::string
  (void)it;
  if(!inserted) throw std::invalid_argument("Duplicate pallet ID: "+id);
 }
+void SimulationRuntime::restore(const RuntimeSnapshot& saved) {
+ std::lock_guard lock(state_mutex_);
+ if(started_||stopped_) throw std::logic_error("Restore must occur before the simulation starts");
+ if(saved.pallets.size()!=pallets_.size()) throw std::invalid_argument("Saved pallet set does not match configured warehouse");
+ for(const auto& item:saved.equipment){
+  auto& belt=warehouse_.conveyor(item.id); core::ConveyorStatus status;
+  if(item.status=="OPERATIONAL")status=core::ConveyorStatus::operational;
+  else if(item.status=="STOPPED")status=core::ConveyorStatus::stopped;
+  else if(item.status=="MAINTENANCE")status=core::ConveyorStatus::maintenance;
+  else if(item.status=="FAULTED")status=core::ConveyorStatus::faulted;
+  else throw std::invalid_argument("Unknown restored equipment status: "+item.status);
+  if(item.capacity!=belt.capacity()) throw std::invalid_argument("Saved conveyor capacity differs from configured topology: "+item.id);
+  belt.restore_state(status,item.occupancy);
+ }
+ for(const auto& item:saved.pallets){
+  auto found=pallets_.find(item.id); if(found==pallets_.end()) throw std::invalid_argument("Saved pallet is not present in configured topology: "+item.id);
+  if(found->second.pallet.destination()!=item.destination||!warehouse_.has_station(item.current_station)) throw std::invalid_argument("Saved pallet topology is incompatible: "+item.id);
+  auto& run=found->second; run.current_station=item.current_station; run.active_conveyor.reset(); run.active_destination.clear();
+  if(item.status=="CREATED")run.pallet.restore_state(core::PalletStatus::created);
+  else if(item.status=="IN_TRANSIT")run.pallet.restore_state(core::PalletStatus::in_transit);
+  else if(item.status=="DELIVERED")run.pallet.restore_state(core::PalletStatus::delivered);
+  else if(item.status=="EXCEPTION")run.pallet.restore_state(core::PalletStatus::exception,item.exception_reason.empty()?"Restored exception state":item.exception_reason);
+  else throw std::invalid_argument("Unknown restored pallet status: "+item.status);
+  if(!item.active_conveyor.empty()){
+   auto& belt=warehouse_.conveyor(item.active_conveyor);
+   const auto edge=std::find_if(warehouse_.edges().begin(),warehouse_.edges().end(),[&](const core::RouteEdge& candidate){return candidate.conveyor_id==item.active_conveyor&&candidate.from_station==item.current_station;});
+   if(edge==warehouse_.edges().end()||belt.status()!=core::ConveyorStatus::operational) throw std::invalid_argument("Saved active conveyor is incompatible with pallet position: "+item.id);
+   run.active_conveyor=item.active_conveyor; run.active_destination=edge->to_station;
+   refresh_route(run);
+  }
+ }
+ incidents_.restore(saved.incidents);
+ restored_events_processed_=saved.events_processed;
+}
 void SimulationRuntime::start() {
  std::lock_guard lifecycle_lock(lifecycle_mutex_);
  std::lock_guard state_lock(state_mutex_);
@@ -209,13 +243,13 @@ void SimulationRuntime::stop() {
 }
 RuntimeSnapshot SimulationRuntime::snapshot() const {
  std::lock_guard lock(state_mutex_); RuntimeSnapshot result;
- for(const auto& [id,run]:pallets_) result.pallets.push_back({id,run.pallet.destination(),run.current_station,std::string(core::to_string(run.pallet.status())),run.active_conveyor.value_or("")});
+ for(const auto& [id,run]:pallets_) result.pallets.push_back({id,run.pallet.destination(),run.current_station,std::string(core::to_string(run.pallet.status())),run.active_conveyor.value_or(""),run.pallet.exception_reason()});
  for(const auto& edge:warehouse_.edges()) {
   const auto& belt=warehouse_.conveyor(edge.conveyor_id);
   if(std::none_of(result.equipment.begin(),result.equipment.end(),[&](const EquipmentSnapshot& item){return item.id==belt.id();}))
    result.equipment.push_back({belt.id(),conveyor_status(belt.status()),belt.occupancy(),belt.capacity()});
  }
- result.incidents=incidents_.all(); result.events_processed=workers_?workers_->processed_count():0;
+ result.incidents=incidents_.all(); result.events_processed=restored_events_processed_+(workers_?workers_->processed_count():0);
  { std::lock_guard pending_lock(pending_mutex_); result.events_pending=pending_; }
  return result;
 }
