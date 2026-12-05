@@ -65,6 +65,7 @@ private:
  std::unordered_map<std::string,PalletRun> pallets_;
  mutable std::mutex state_mutex_;
  mutable std::mutex pending_mutex_;
+ std::mutex lifecycle_mutex_;
  std::condition_variable pending_changed_;
  std::size_t pending_{0};
  std::atomic<std::uint64_t> event_id_{1};

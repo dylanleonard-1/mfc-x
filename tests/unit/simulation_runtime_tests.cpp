@@ -43,4 +43,28 @@ void worker_runtime_detects_failure_and_reroutes() {
  if(final.events_processed<3) throw std::runtime_error("worker threads did not process queued events");
  runtime.stop();
 }
-int main(){try{worker_runtime_detects_failure_and_reroutes();std::cout<<"All simulation runtime tests passed.\n";return 0;}catch(const std::exception& error){std::cerr<<"Test failure: "<<error.what()<<'\n';return 1;}}
+void invalid_fault_does_not_leak_pending_event_count() {
+ mfc::simulation::SimulationRuntime runtime{2};
+ runtime.add_station({"A","Inbound"});
+ runtime.add_station({"B","Outbound"});
+ runtime.add_conveyor({"CV-AB",2});
+ runtime.connect("CV-AB","A","B",1.0,false);
+ runtime.add_pallet("PLT-INVALID-FAULT","A","B");
+ runtime.start();
+ if(!runtime.tick()) throw std::runtime_error("pallet dispatch failed before invalid fault test");
+ runtime.wait_until_idle();
+ bool rejected=false;
+ try {
+  (void)runtime.inject_fault(mfc::faults::FaultKind::conveyor_failure,"","missing asset",mfc::faults::Severity::critical);
+ } catch(const std::invalid_argument&) {
+  rejected=true;
+ }
+ if(!rejected) throw std::runtime_error("empty fault asset should be rejected");
+ if(!runtime.fail_conveyor("CV-AB")) throw std::runtime_error("valid fault was not accepted after invalid request");
+ runtime.wait_until_idle();
+ const auto state=runtime.snapshot();
+ if(state.events_pending!=0) throw std::runtime_error("invalid fault left pending-event accounting unbalanced");
+ if(state.incidents.empty()) throw std::runtime_error("valid fault was not processed after invalid request");
+ runtime.stop();
+}
+int main(){try{worker_runtime_detects_failure_and_reroutes();invalid_fault_does_not_leak_pending_event_count();std::cout<<"All simulation runtime tests passed.\n";return 0;}catch(const std::exception& error){std::cerr<<"Test failure: "<<error.what()<<'\n';return 1;}}

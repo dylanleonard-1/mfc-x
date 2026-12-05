@@ -42,15 +42,19 @@ void SimulationRuntime::add_pallet(std::string id,std::string origin,std::string
  if(!warehouse_.has_station(origin)||!warehouse_.has_station(destination))
   throw std::invalid_argument("Pallet origin and destination must exist");
  auto [it,inserted]=pallets_.try_emplace(id,core::Pallet{id,destination},origin);
+ (void)it;
  if(!inserted) throw std::invalid_argument("Duplicate pallet ID: "+id);
 }
 void SimulationRuntime::start() {
- std::lock_guard lock(state_mutex_);
+ std::lock_guard lifecycle_lock(lifecycle_mutex_);
+ std::lock_guard state_lock(state_mutex_);
  if(started_) throw std::logic_error("Simulation already started");
+ if(stopped_) throw std::logic_error("A stopped simulation cannot be restarted");
  if(pallets_.empty()) throw std::logic_error("Add at least one pallet before starting");
- started_=true;
- workers_=std::make_unique<events::WorkerPool>(queue_,worker_count_,
+ auto pool=std::make_unique<events::WorkerPool>(queue_,worker_count_,
   [this](const events::Event& event){handle_event(event);});
+ workers_=std::move(pool);
+ started_=true;
 }
 std::uint64_t SimulationRuntime::next_event_id() noexcept {
  return event_id_.fetch_add(1,std::memory_order_relaxed);
@@ -59,10 +63,17 @@ void SimulationRuntime::publish_occupancy(const core::Conveyor& belt) {
  events::Event event{next_event_id(),std::chrono::system_clock::now(),
   events::ConveyorOccupancyChanged{belt.id(),belt.occupancy(),belt.capacity()}};
  {std::lock_guard pending_lock(pending_mutex_);++pending_;}
- if(!queue_.push(std::move(event))) {
+ try {
+  if(!queue_.push(std::move(event))) {
+   std::lock_guard pending_lock(pending_mutex_);
+   --pending_;
+   pending_changed_.notify_all();
+  }
+ } catch(...) {
   std::lock_guard pending_lock(pending_mutex_);
   --pending_;
   pending_changed_.notify_all();
+  throw;
  }
 }
 void SimulationRuntime::refresh_route(PalletRun& run) {
@@ -148,16 +159,32 @@ bool SimulationRuntime::tick() {
  return false;
 }
 bool SimulationRuntime::inject_fault(faults::FaultKind kind,std::string asset,std::string description,faults::Severity severity) {
- if(!started_||stopped_) throw std::logic_error("Simulation is not running");
+ std::lock_guard lifecycle_lock(lifecycle_mutex_);
+ {
+  std::lock_guard state_lock(state_mutex_);
+  if(!started_||stopped_) throw std::logic_error("Simulation is not running");
+ }
+ // Validate before reserving a pending-event slot. FaultInjector rejects empty
+ // asset IDs and descriptions; reserving first could leave wait_until_idle()
+ // blocked forever when validation throws.
+ if(asset.empty()||description.empty())
+  throw std::invalid_argument("Fault asset and description are required");
  const auto id=next_event_id();
  {std::lock_guard lock(pending_mutex_);++pending_;}
- const bool queued=injector_.inject(kind,std::move(asset),std::move(description),severity,id);
- if(!queued) {
+ try {
+  const bool queued=injector_.inject(kind,std::move(asset),std::move(description),severity,id);
+  if(!queued) {
+   std::lock_guard lock(pending_mutex_);
+   --pending_;
+   pending_changed_.notify_all();
+  }
+  return queued;
+ } catch(...) {
   std::lock_guard lock(pending_mutex_);
   --pending_;
   pending_changed_.notify_all();
+  throw;
  }
- return queued;
 }
 bool SimulationRuntime::fail_conveyor(const std::string& id) {
  return inject_fault(faults::FaultKind::conveyor_failure,id,"Conveyor stopped unexpectedly during pallet movement",faults::Severity::critical);
@@ -206,10 +233,19 @@ void SimulationRuntime::wait_until_idle() {
  pending_changed_.wait(lock,[this]{return pending_==0;});
 }
 void SimulationRuntime::stop() {
- if(stopped_) return;
- if(started_) wait_until_idle();
+ std::lock_guard lifecycle_lock(lifecycle_mutex_);
+ bool should_wait=false;
+ {
+  std::lock_guard state_lock(state_mutex_);
+  if(stopped_) return;
+  should_wait=started_;
+ }
+ if(should_wait) wait_until_idle();
  if(workers_) workers_->shutdown();
- stopped_=true;
+ {
+  std::lock_guard state_lock(state_mutex_);
+  stopped_=true;
+ }
 }
 RuntimeSnapshot SimulationRuntime::snapshot() const {
  std::lock_guard lock(state_mutex_);
