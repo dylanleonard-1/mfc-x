@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(MFCX VERSION 0.2.0 LANGUAGES CXX)
+project(MFCX VERSION 0.3.0 LANGUAGES CXX)
 option(MFCX_ENABLE_SANITIZERS "Enable ASan and UBSan" OFF)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,9 +12,15 @@ add_library(mfc_core
     src/core/station.cpp
     src/core/warehouse.cpp
     src/routing/route_planner.cpp
+    src/events/event_queue.cpp
+    src/events/worker_pool.cpp
+    src/devices/conveyor_sensor.cpp
+    src/devices/barcode_scanner.cpp
 )
 target_include_directories(mfc_core PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_features(mfc_core PUBLIC cxx_std_20)
+find_package(Threads REQUIRED)
+target_link_libraries(mfc_core PUBLIC Threads::Threads)
 if(MSVC)
     target_compile_options(mfc_core PRIVATE /W4 /permissive-)
 else()
@@ -29,7 +35,11 @@ add_executable(mfcx src/main.cpp)
 target_link_libraries(mfcx PRIVATE mfc_core)
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(mfcx_unit_tests tests/unit/pallet_tests.cpp tests/unit/warehouse_routing_tests.cpp)
+    add_executable(mfcx_unit_tests
+        tests/unit/pallet_tests.cpp
+        tests/unit/warehouse_routing_tests.cpp
+        tests/unit/event_processing_tests.cpp
+    )
     target_link_libraries(mfcx_unit_tests PRIVATE mfc_core)
     add_test(NAME mfcx_unit_tests COMMAND mfcx_unit_tests)
 endif()

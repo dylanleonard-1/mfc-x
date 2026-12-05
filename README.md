@@ -1,25 +1,26 @@
 # MFC-X — Material Flow Control Simulator
 
-**C++20 · Warehouse Domain · Dijkstra Routing · Oracle PL/SQL (planned)**
+**C++20 · Warehouse Domain · Dijkstra Routing · Concurrent Events · Simulated Devices**
 
-MFC-X is an independent portfolio project simulating material movement through an automated warehouse. The design models pallets, conveyors, stations, warehouse topology, routing, sensor events, equipment faults, incident tickets and Oracle-backed operational history.
+MFC-X is an independent portfolio project simulating material movement through an automated warehouse. It models pallets, conveyors, stations, warehouse topology, routing, typed sensor events, worker threads and simulated scanning devices.
 
 This is a software simulation for learning and demonstration. It does not connect to or control real industrial machinery.
 
 ## Implemented
 
-- C++20 project with CMake and CTest
-- Pallet lifecycle validation: CREATED → IN_TRANSIT → DELIVERED, or EXCEPTION
+- C++20 project with CMake, CTest and GitHub Actions
+- Pallet lifecycle validation
 - Conveyor capacity, occupancy and equipment states
-- Station model and warehouse topology with validated conveyor connections
-- Dijkstra shortest-path routing over operational conveyors
-- Automatic alternate path selection when a conveyor is stopped or faulted
-- Unit tests for lifecycle, capacity, topology validation, shortest route, unavailable paths and rerouting
-- GitHub Actions build-and-test workflow
+- Station model and validated warehouse topology
+- Dijkstra shortest-path routing that excludes non-operational conveyors
+- Thread-safe event queue with close-and-drain behavior
+- Configurable worker pool using multiple C++ threads
+- Worker exception isolation with optional error callback
+- Simulated conveyor sensor for occupancy and status events
+- Simulated barcode scanner with basic input validation
+- Unit tests for domain, routing, event queue, worker pool and simulated devices
 
 ## Build on Linux
-
-Requirements: C++20 compiler (GCC 11+ or compatible Clang), CMake 3.20+ and Ninja (optional).
 
     sudo apt update
     sudo apt install -y build-essential cmake ninja-build gdb git
@@ -35,6 +36,13 @@ Optional sanitizers:
     cmake --build build-asan --parallel
     ctest --test-dir build-asan --output-on-failure
 
+## Current limitations
+
+- Event processing is an in-memory simulation; no durable event broker or replay is implemented.
+- Barcode validation currently checks required fields only; it does not yet query pallet master data.
+- Conveyor sensors emit snapshots when called; they are not connected to a real-time simulation clock.
+- Fault detection, automatic recovery, incident tickets, Oracle persistence, API and dashboard are future milestones.
+
 ## Architecture and roadmap
 
 - [Architecture overview](docs/architecture/overview.md)
@@ -42,13 +50,11 @@ Optional sanitizers:
 - [Oracle integration notes](database/README.md)
 - [Benchmark methodology](docs/benchmarks/README.md)
 
-The event queue, worker pool, simulated sensors, fault injection, incident management, Oracle integration and dashboard remain planned. They will be marked implemented only after code and tests exist.
-
 ## Planned technology direction
 
 Core: C++20/STL/CMake. Database: Oracle Database Free, SQL and PL/SQL. C/C++ database access: ODPI-C with compatible Oracle Instant Client. Monitoring: FastAPI/WebSockets and TypeScript dashboard.
 
-Oracle Database server installation is not officially supported on Kali Linux. The intended development approach is a supported Oracle Free container environment with a compatible client from Kali.
+Oracle Database server installation is not officially supported on Kali Linux. The intended approach is a supported Oracle Free container environment with a compatible client from Kali.
 
 ## License
 

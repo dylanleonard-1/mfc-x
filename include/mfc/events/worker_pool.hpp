@@ -2,6 +2,7 @@
 #include "mfc/events/event_queue.hpp"
 #include <atomic>
 #include <cstddef>
+#include <exception>
 #include <functional>
 #include <thread>
 #include <vector>
