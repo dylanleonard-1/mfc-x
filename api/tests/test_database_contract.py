@@ -39,3 +39,17 @@ def test_oracle_credentials_are_environment_configured():
     assert "MFCX_ORACLE_PASSWORD" in bridge
     assert "MFCX_ORACLE_CONNECT_STRING" in bridge
     assert "MFCX_ORACLE_ENABLED" in bridge
+
+def test_recovery_schema_is_run_scoped_and_migratable():
+    schema = (ROOT / "database/schema/001_create_tables.sql").read_text()
+    migration = (ROOT / "database/migrations/002_run_scoped_recovery.sql").read_text()
+    package = (ROOT / "database/packages/001_mfcx_persistence.pks.sql").read_text()
+    repository = (ROOT / "src/database/oracle_repository.cpp").read_text()
+    assert "PRIMARY KEY (RUN_ID, EQUIPMENT_ID)" in schema
+    assert "PRIMARY KEY (RUN_ID, PALLET_ID)" in schema
+    assert "EXCEPTION_REASON" in schema
+    assert "ADD (RUN_ID VARCHAR2(100))" in migration
+    assert "load_latest_active_run" in repository
+    assert "RUN_STATUS='ACTIVE'" in repository
+    assert "PROCEDURE UPSERT_EQUIPMENT(p_run_id" in package
+    assert "PROCEDURE UPSERT_PALLET(p_run_id" in package
