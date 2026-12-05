@@ -5,7 +5,7 @@ MFC-X is an educational warehouse material-flow simulation. It does not control 
 ```mermaid
 flowchart TD
  SIM[Simulation Engine] --> CORE[Warehouse Domain Model]
- CORE --> ROUTE[Routing and Path Planner]
+ CORE --> ROUTE[Dijkstra Route Planner]
  SIM --> QUEUE[Event Queue]
  QUEUE --> WORKERS[Worker Pool]
  WORKERS --> DEVICES[Simulated Sensors and Scanners]
@@ -17,13 +17,16 @@ flowchart TD
  API --> UI[Live Dashboard]
 ```
 
-## Design boundaries
-- Core domain and routing do not depend on Oracle, HTTP, or dashboard code.
-- Events represent operational facts and commands.
-- Shared mutable state requires explicit synchronization.
-- Persistence is accessed through an adapter so core tests do not require Oracle.
-- Application/service boundaries own transaction completion; reusable PL/SQL routines should not commit unexpectedly.
-- The dashboard is a simulator interface, never a hardware control interface.
+## Implemented domain boundaries
 
-## Current implementation
-Only the pallet model and its unit tests are implemented in the initial foundation. Other components are planned.
+- `Pallet` owns and validates the pallet lifecycle.
+- `Conveyor` owns capacity, occupancy and equipment status.
+- `Station` identifies a warehouse location.
+- `Warehouse` owns stations, conveyors and directed route edges. Connections are bidirectional by default, but can be explicitly directed.
+- `RoutePlanner` uses Dijkstra's algorithm and excludes conveyors that are not operational.
+
+The domain and route planner do not depend on Oracle, HTTP or dashboard code. The dashboard is a simulator interface, never a hardware control interface.
+
+## Planned components
+
+Event processing, device simulation, fault detection, incident management, persistence, API and dashboard are not yet implemented.
