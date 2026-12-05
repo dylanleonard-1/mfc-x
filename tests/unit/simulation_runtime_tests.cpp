@@ -67,4 +67,35 @@ void invalid_fault_does_not_leak_pending_event_count() {
  if(state.incidents.empty()) throw std::runtime_error("valid fault was not processed after invalid request");
  runtime.stop();
 }
-int main(){try{worker_runtime_detects_failure_and_reroutes();invalid_fault_does_not_leak_pending_event_count();std::cout<<"All simulation runtime tests passed.\n";return 0;}catch(const std::exception& error){std::cerr<<"Test failure: "<<error.what()<<'\n';return 1;}}
+
+void runtime_restores_pallet_equipment_incidents_and_counters() {
+ mfc::simulation::SimulationRuntime runtime{2};
+ runtime.add_station({"A","Inbound"}); runtime.add_station({"B","North transfer"});
+ runtime.add_station({"C","South transfer"}); runtime.add_station({"D","Outbound"});
+ runtime.add_conveyor({"CV-AB",2}); runtime.add_conveyor({"CV-BD",2});
+ runtime.add_conveyor({"CV-AC",2}); runtime.add_conveyor({"CV-CD",2});
+ runtime.connect("CV-AB","A","B",1.0,false); runtime.connect("CV-BD","B","D",1.0,false);
+ runtime.connect("CV-AC","A","C",2.0,false); runtime.connect("CV-CD","C","D",2.0,false);
+ runtime.add_pallet("PLT-1001","A","D");
+ mfc::simulation::RuntimeSnapshot saved;
+ saved.events_processed=17;
+ saved.equipment={{"CV-AB","OPERATIONAL",1,2},{"CV-BD","OPERATIONAL",0,2},{"CV-AC","FAULTED",0,2},{"CV-CD","OPERATIONAL",0,2}};
+ saved.pallets={{"PLT-1001","D","A","IN_TRANSIT","CV-AB",""}};
+ mfc::incidents::Incident incident;
+ incident.id="INC-000004"; incident.deduplication_key="CV-AC:FAILURE";
+ incident.title="Conveyor failure"; incident.description="Restored test incident";
+ incident.asset_id="CV-AC"; incident.severity=mfc::faults::Severity::critical;
+ incident.status=mfc::incidents::IncidentStatus::investigating;
+ incident.audit.push_back({std::chrono::system_clock::now(),"CREATED","SYSTEM","Created"});
+ saved.incidents.push_back(incident);
+ runtime.restore(saved);
+ runtime.start();
+ const auto restored=runtime.snapshot();
+ if(restored.events_processed!=17) throw std::runtime_error("processed event counter was not restored");
+ if(restored.pallets.size()!=1||restored.pallets[0].active_conveyor!="CV-AB") throw std::runtime_error("active pallet conveyor was not restored");
+ const auto belt=std::find_if(restored.equipment.begin(),restored.equipment.end(),[](const auto& item){return item.id=="CV-AC";});
+ if(belt==restored.equipment.end()||belt->status!="FAULTED") throw std::runtime_error("equipment status was not restored");
+ if(restored.incidents.size()!=1||restored.incidents[0].status!=mfc::incidents::IncidentStatus::investigating) throw std::runtime_error("incident workflow state was not restored");
+ runtime.stop();
+}
+int main(){try{runtime_restores_pallet_equipment_incidents_and_counters();worker_runtime_detects_failure_and_reroutes();invalid_fault_does_not_leak_pending_event_count();std::cout<<"All simulation runtime tests passed.\n";return 0;}catch(const std::exception& error){std::cerr<<"Test failure: "<<error.what()<<'\n';return 1;}}
