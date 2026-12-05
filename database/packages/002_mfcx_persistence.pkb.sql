@@ -14,7 +14,7 @@ CREATE OR REPLACE PACKAGE BODY MFCX_PERSISTENCE AS
         VALUES (p_run_id, p_events_processed, p_events_pending);
     END RECORD_SNAPSHOT;
 
-    PROCEDURE UPSERT_EQUIPMENT(p_id IN VARCHAR2, p_status IN VARCHAR2, p_occupancy IN NUMBER, p_capacity IN NUMBER) IS
+    PROCEDURE UPSERT_EQUIPMENT(p_run_id IN VARCHAR2, p_id IN VARCHAR2, p_status IN VARCHAR2, p_occupancy IN NUMBER, p_capacity IN NUMBER) IS
     BEGIN
         MERGE INTO MFCX_EQUIPMENT target
         USING (SELECT p_id id FROM dual) source
@@ -26,7 +26,7 @@ CREATE OR REPLACE PACKAGE BODY MFCX_PERSISTENCE AS
             VALUES (p_id, p_status, p_occupancy, p_capacity);
     END UPSERT_EQUIPMENT;
 
-    PROCEDURE UPSERT_PALLET(p_id IN VARCHAR2, p_destination IN VARCHAR2, p_station IN VARCHAR2, p_status IN VARCHAR2, p_conveyor IN VARCHAR2) IS
+    PROCEDURE UPSERT_PALLET(p_run_id IN VARCHAR2, p_id IN VARCHAR2, p_destination IN VARCHAR2, p_station IN VARCHAR2, p_status IN VARCHAR2, p_conveyor IN VARCHAR2, p_exception_reason IN VARCHAR2) IS
     BEGIN
         MERGE INTO MFCX_PALLET target
         USING (SELECT p_id id FROM dual) source
