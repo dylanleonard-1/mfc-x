@@ -72,6 +72,9 @@ int main(){
  if(!f.empty()&&f[0]=="SNAPSHOT"){r.wait_until_idle();std::cout<<json(r.snapshot())<<std::endl;}
  else if(!f.empty()&&f[0]=="TICK"){bool advanced=r.tick();r.wait_until_idle();std::cout<<"{\"advanced\":"<<(advanced?"true":"false")<<",\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
  else if(f.size()==5&&f[0]=="FAULT"){bool accepted=r.inject_fault(kind(f[1]),f[2],f[3],severity(f[4]));r.wait_until_idle();std::cout<<"{\"accepted\":"<<(accepted?"true":"false")<<",\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
+ else if(f.size()==4&&f[0]=="INVESTIGATE"){r.investigate_incident(f[1],f[2],f[3]);std::cout<<"{\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
+ else if(f.size()==5&&f[0]=="RESOLVE"){r.resolve_incident(f[1],f[2],f[3],f[4]);std::cout<<"{\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
+ else if(f.size()==4&&f[0]=="CLOSE"){r.close_incident(f[1],f[2],f[3]);std::cout<<"{\"snapshot\":"<<json(r.snapshot())<<'}'<<std::endl;}
  else if(!f.empty()&&f[0]=="STOP"){r.stop();std::cout<<"{\"stopped\":true}"<<std::endl;break;}
  else error("Unknown command or invalid field count");
  }catch(const std::exception& e){error(e.what());}}

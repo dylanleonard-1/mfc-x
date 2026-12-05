@@ -1,8 +1,10 @@
 from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Literal
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .bridge import BridgeError, SimulationBridge
 
@@ -11,6 +13,19 @@ class FaultRequest(BaseModel):
     asset_id: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1, max_length=500)
     severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "HIGH"
+
+class InvestigationRequest(BaseModel):
+    actor: str = Field(min_length=1, max_length=100)
+    note: str = Field(min_length=1, max_length=1000)
+
+class ResolutionRequest(BaseModel):
+    actor: str = Field(min_length=1, max_length=100)
+    root_cause: str = Field(min_length=1, max_length=1000)
+    resolution: str = Field(min_length=1, max_length=1000)
+
+class CloseRequest(BaseModel):
+    actor: str = Field(min_length=1, max_length=100)
+    verification_note: str = Field(min_length=1, max_length=1000)
 
 class BridgeController:
     def __init__(self) -> None:
@@ -31,7 +46,7 @@ async def lifespan(app: FastAPI):
     yield
     controller.close()
 
-app = FastAPI(title="MFC-X Monitoring API", version="0.1.0",
+app = FastAPI(title="MFC-X Monitoring API", version="0.2.0",
               description="Monitoring and control API for the MFC-X C++ warehouse simulation.", lifespan=lifespan)
 
 def require_bridge() -> BridgeController:
@@ -40,6 +55,14 @@ def require_bridge() -> BridgeController:
         return controller
     except BridgeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+def bridge_action(action):
+    try:
+        return action()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BridgeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -51,19 +74,30 @@ def health() -> dict[str, str]:
 
 @app.get("/api/v1/snapshot")
 def get_snapshot() -> dict[str, Any]:
-    try: return require_bridge().snapshot()
-    except BridgeError as exc: raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return bridge_action(lambda: require_bridge().snapshot())
 
 @app.post("/api/v1/simulation/tick")
 def advance_simulation() -> dict[str, Any]:
-    try: return require_bridge().tick()
-    except BridgeError as exc: raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return bridge_action(lambda: require_bridge().tick())
 
 @app.post("/api/v1/faults")
 def inject_fault(request: FaultRequest) -> dict[str, Any]:
-    try: return require_bridge().inject_fault(request)
-    except ValueError as exc: raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except BridgeError as exc: raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return bridge_action(lambda: require_bridge().inject_fault(request))
+
+@app.post("/api/v1/incidents/{incident_id}/investigate")
+def investigate_incident(incident_id: str, request: InvestigationRequest) -> dict[str, Any]:
+    bridge = require_bridge()
+    return bridge_action(lambda: bridge.bridge.investigate(incident_id, request.actor, request.note))
+
+@app.post("/api/v1/incidents/{incident_id}/resolve")
+def resolve_incident(incident_id: str, request: ResolutionRequest) -> dict[str, Any]:
+    bridge = require_bridge()
+    return bridge_action(lambda: bridge.bridge.resolve(incident_id, request.actor, request.root_cause, request.resolution))
+
+@app.post("/api/v1/incidents/{incident_id}/close")
+def close_incident(incident_id: str, request: CloseRequest) -> dict[str, Any]:
+    bridge = require_bridge()
+    return bridge_action(lambda: bridge.bridge.close_incident(incident_id, request.actor, request.verification_note))
 
 @app.websocket("/ws")
 async def live_updates(websocket: WebSocket) -> None:
@@ -78,3 +112,6 @@ async def live_updates(websocket: WebSocket) -> None:
             await asyncio.sleep(1)
     except WebSocketDisconnect:
         return
+
+dashboard_dir = Path(__file__).resolve().parent.parent / "dashboard"
+app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")

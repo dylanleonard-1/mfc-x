@@ -38,6 +38,9 @@ public:
  bool tick();
  bool inject_fault(faults::FaultKind kind,std::string asset_id,std::string description,faults::Severity severity);
  bool fail_conveyor(const std::string& conveyor_id);
+ void investigate_incident(const std::string& id,std::string actor,std::string note);
+ void resolve_incident(const std::string& id,std::string actor,std::string root_cause,std::string resolution);
+ void close_incident(const std::string& id,std::string actor,std::string verification_note);
  void wait_until_idle();
  void stop();
  RuntimeSnapshot snapshot() const;

@@ -10,6 +10,9 @@ class FakeBridge:
     def tick(self): return {"advanced": True, "snapshot": self.state}
     def inject_fault(self, kind, asset_id, description, severity):
         return {"accepted": True, "snapshot": self.state}
+    def investigate(self, incident_id, actor, note): return {"snapshot": self.state}
+    def resolve(self, incident_id, actor, root_cause, resolution): return {"snapshot": self.state}
+    def close_incident(self, incident_id, actor, note): return {"snapshot": self.state}
 
 def test_monitoring_endpoints(monkeypatch):
     monkeypatch.setattr(controller, "bridge", FakeBridge())
@@ -20,11 +23,26 @@ def test_monitoring_endpoints(monkeypatch):
         response = client.post("/api/v1/faults", json={"kind":"CONVEYOR_FAILURE","asset_id":"CV-AB","description":"Test failure","severity":"CRITICAL"})
         assert response.status_code == 200 and response.json()["accepted"] is True
 
+def test_incident_workflow_endpoints(monkeypatch):
+    monkeypatch.setattr(controller, "bridge", FakeBridge())
+    with TestClient(app) as client:
+        assert client.post("/api/v1/incidents/INC-000001/investigate", json={"actor":"operator","note":"Investigating conveyor"}).status_code == 200
+        assert client.post("/api/v1/incidents/INC-000001/resolve", json={"actor":"operator","root_cause":"Belt jam","resolution":"Cleared obstruction"}).status_code == 200
+        assert client.post("/api/v1/incidents/INC-000001/close", json={"actor":"operator","verification_note":"Tested successfully"}).status_code == 200
+
 def test_fault_validation(monkeypatch):
     monkeypatch.setattr(controller, "bridge", FakeBridge())
     with TestClient(app) as client:
         response = client.post("/api/v1/faults", json={"kind":"INVALID","asset_id":"CV-AB","description":"bad"})
         assert response.status_code == 422
+
+def test_dashboard_is_served(monkeypatch):
+    monkeypatch.setattr(controller, "bridge", FakeBridge())
+    with TestClient(app) as client:
+        response = client.get("/")
+        assert response.status_code == 200
+        assert "Operations overview" in response.text
+        assert client.get("/static/app.js").status_code == 200
 
 def test_cpp_bridge_round_trip():
     import os
@@ -42,7 +60,14 @@ def test_cpp_bridge_round_trip():
         assert result["accepted"] is True
         state = result["snapshot"]
         assert any(item["id"] == "CV-AB" and item["status"] == "FAULTED" for item in state["equipment"])
-        assert any(item["asset_id"] == "CV-AB" for item in state["incidents"])
+        incident = next(item for item in state["incidents"] if item["asset_id"] == "CV-AB")
+        bridge.investigate(incident["id"], "ci", "Investigating injected fault")
+        bridge.resolve(incident["id"], "ci", "Injected failure test", "Test recovery")
+        bridge.close_incident(incident["id"], "ci", "Recovery verified")
+        updated = bridge.snapshot()
+        closed = next(item for item in updated["incidents"] if item["id"] == incident["id"])
+        assert closed["status"] == "CLOSED"
+        assert len(closed["audit"]) == 4
         tick = bridge.tick()
         assert tick["advanced"] is True
         assert tick["snapshot"]["pallets"][0]["active_conveyor"] == "CV-AC"

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>MFC-X | Operations Console</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">M</div><div><strong>MFC-X</strong><span>CONTROL SYSTEMS</span></div></div>
+      <div class="nav-label">WORKSPACE</div>
+      <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span> Overview</a>
+      <a class="nav-item" href="#equipment"><span class="nav-icon">⇄</span> Equipment</a>
+      <a class="nav-item" href="#pallets"><span class="nav-icon">▤</span> Pallet tracking</a>
+      <a class="nav-item" href="#incidents"><span class="nav-icon">◎</span> Incidents <span class="nav-count" id="nav-open-count">0</span></a>
+      <div class="sidebar-bottom">
+        <div class="engine-card"><div class="engine-heading"><span class="pulse-dot"></span> ENGINE STATUS</div><strong id="engine-status">Connecting</strong><small id="last-updated">Waiting for first snapshot</small></div>
+        <div class="sidebar-foot">MFC-X SIMULATION<br>EDUCATIONAL ENVIRONMENT</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">WAREHOUSE / OPERATIONS</div><h1>Operations overview</h1></div>
+        <div class="top-actions"><div class="live-indicator"><span class="pulse-dot"></span><span id="live-label">CONNECTING</span></div><button class="button button-secondary" id="refresh-btn">↻ Refresh</button><button class="button button-primary" id="tick-btn">Advance simulation <span>→</span></button></div>
+      </header>
+
+      <section class="metrics" id="overview">
+        <article class="metric-card"><div class="metric-top"><span>PALLETS IN SYSTEM</span><span class="metric-icon">▤</span></div><div class="metric-value" id="metric-pallets">—</div><div class="metric-foot"><span id="metric-moving">—</span> currently in transit</div></article>
+        <article class="metric-card"><div class="metric-top"><span>OPERATIONAL EQUIPMENT</span><span class="metric-icon">⇄</span></div><div class="metric-value" id="metric-equipment">—</div><div class="metric-foot" id="metric-equipment-foot">Waiting for equipment data</div></article>
+        <article class="metric-card"><div class="metric-top"><span>OPEN INCIDENTS</span><span class="metric-icon">◎</span></div><div class="metric-value" id="metric-incidents">—</div><div class="metric-foot" id="metric-critical">No critical incidents</div></article>
+        <article class="metric-card"><div class="metric-top"><span>EVENTS PROCESSED</span><span class="metric-icon">⌁</span></div><div class="metric-value" id="metric-events">—</div><div class="metric-foot" id="metric-pending">0 events pending</div></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel equipment-panel" id="equipment">
+          <div class="panel-heading"><div><div class="eyebrow">ASSET MONITORING</div><h2>Conveyor network</h2></div><span class="subtle" id="equipment-count">— assets</span></div>
+          <div class="equipment-list" id="equipment-list"><div class="empty-state">Waiting for equipment telemetry…</div></div>
+          <div class="legend"><span><i class="legend-dot green"></i>Operational</span><span><i class="legend-dot amber"></i>Warning</span><span><i class="legend-dot red"></i>Faulted</span></div>
+        </article>
+
+        <article class="panel control-panel">
+          <div class="panel-heading"><div><div class="eyebrow">SIMULATION CONTROLS</div><h2>Fault injection</h2></div><span class="tag tag-neutral">TEST MODE</span></div>
+          <form id="fault-form" class="fault-form">
+            <label>Fault type<select id="fault-kind"><option value="CONVEYOR_FAILURE">Conveyor failure</option><option value="CONVEYOR_JAM">Conveyor jam</option><option value="SCANNER_TIMEOUT">Scanner timeout</option><option value="NETWORK_DELAY">Network delay</option><option value="DUPLICATE_EVENT">Duplicate event</option></select></label>
+            <label>Target asset<input id="fault-asset" value="CV-AB" required maxlength="100"></label>
+            <label>Severity<select id="fault-severity"><option>LOW</option><option>MEDIUM</option><option selected>HIGH</option><option>CRITICAL</option></select></label>
+            <label>Description<input id="fault-description" value="Operator-injected simulation fault" required maxlength="500"></label>
+            <button class="button button-danger button-full" type="submit">Inject fault <span>↗</span></button>
+          </form>
+          <div class="control-note"><span class="note-icon">i</span><span>Faults are injected into the C++ simulation engine. Equipment state, pallet recovery and incident creation are handled by the runtime.</span></div>
+        </article>
+      </section>
+
+      <section class="panel table-panel" id="pallets">
+        <div class="panel-heading"><div><div class="eyebrow">MATERIAL MOVEMENT</div><h2>Pallet tracking</h2></div><span class="subtle" id="pallet-count">— records</span></div>
+        <div class="table-wrap"><table><thead><tr><th>PALLET ID</th><th>STATUS</th><th>CURRENT STATION</th><th>ACTIVE CONVEYOR</th><th>DESTINATION</th></tr></thead><tbody id="pallet-table"><tr><td colspan="5" class="empty-cell">Waiting for pallet data…</td></tr></tbody></table></div>
+      </section>
+
+      <section class="panel table-panel incidents-panel" id="incidents">
+        <div class="panel-heading"><div><div class="eyebrow">SERVICE MANAGEMENT</div><h2>Incident queue</h2></div><div class="heading-right"><select id="incident-filter" class="filter-select"><option value="ALL">All statuses</option><option>OPEN</option><option>INVESTIGATING</option><option>RESOLVED</option><option>CLOSED</option></select><span class="subtle" id="incident-count">— records</span></div></div>
+        <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>DESCRIPTION</th><th>ASSET</th><th>SEVERITY</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="incident-table"><tr><td colspan="6" class="empty-cell">No incident data yet.</td></tr></tbody></table></div>
+      </section>
+
+      <footer class="footer"><span>MFC-X MATERIAL FLOW CONTROL SIMULATOR</span><span>SIMULATED DATA · NOT CONNECTED TO INDUSTRIAL EQUIPMENT</span></footer>
+    </main>
+  </div>
+  <dialog id="incident-dialog" class="dialog"><form method="dialog" id="incident-action-form"><div class="dialog-head"><div><div class="eyebrow">INCIDENT WORKFLOW</div><h2 id="dialog-title">Update incident</h2></div><button class="icon-button" value="cancel" aria-label="Close">×</button></div><p class="dialog-incident" id="dialog-incident-id"></p><div id="dialog-fields"></div><div class="dialog-actions"><button class="button button-secondary" value="cancel">Cancel</button><button class="button button-primary" id="dialog-submit" value="default">Save update</button></div></form></dialog>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

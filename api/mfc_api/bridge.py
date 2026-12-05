@@ -49,6 +49,14 @@ class SimulationBridge:
                 raise BridgeError(result["error"])
             return result
 
+    @staticmethod
+    def _fields(values: tuple[str, ...]) -> str:
+        if any(not value.strip() for value in values):
+            raise ValueError("All command fields are required")
+        if any(any(c in value for c in "\t\r\n") for value in values):
+            raise ValueError("Command fields cannot contain tabs or newlines")
+        return "\t".join(values)
+
     def snapshot(self) -> dict[str, Any]:
         return self._request("SNAPSHOT")
 
@@ -56,10 +64,16 @@ class SimulationBridge:
         return self._request("TICK")
 
     def inject_fault(self, kind: str, asset_id: str, description: str, severity: str) -> dict[str, Any]:
-        values = (kind, asset_id, description, severity)
-        if any(any(c in value for c in "\t\r\n") for value in values):
-            raise ValueError("Fault fields cannot contain tabs or newlines")
-        return self._request("FAULT\t" + "\t".join(values))
+        return self._request("FAULT\t" + self._fields((kind, asset_id, description, severity)))
+
+    def investigate(self, incident_id: str, actor: str, note: str) -> dict[str, Any]:
+        return self._request("INVESTIGATE\t" + self._fields((incident_id, actor, note)))
+
+    def resolve(self, incident_id: str, actor: str, root_cause: str, resolution: str) -> dict[str, Any]:
+        return self._request("RESOLVE\t" + self._fields((incident_id, actor, root_cause, resolution)))
+
+    def close_incident(self, incident_id: str, actor: str, note: str) -> dict[str, Any]:
+        return self._request("CLOSE\t" + self._fields((incident_id, actor, note)))
 
     def close(self) -> None:
         with self._lock:
