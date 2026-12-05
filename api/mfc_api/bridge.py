@@ -78,13 +78,13 @@ class SimulationBridge:
     def historical_incidents(self, incident_id: str | None = None) -> dict[str, Any]:
         command = "HISTORY_INCIDENTS"
         if incident_id:
-            command += "\\t" + self._fields((incident_id,))
+            command += "\t" + self._fields((incident_id,))
         return self._request(command)
 
     def historical_snapshots(self, run_id: str | None = None) -> dict[str, Any]:
         command = "HISTORY_SNAPSHOTS"
         if run_id:
-            command += "\\t" + self._fields((run_id,))
+            command += "\t" + self._fields((run_id,))
         return self._request(command)
 
     def close(self) -> None:
