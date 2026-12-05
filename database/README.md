@@ -48,7 +48,7 @@ From the repository root, connect as that application user and run:
     cd database
     sqlplus MFCX_APP@//localhost:1521/FREEPDB1 @install.sql
 
-The command assumes that you created MFCX_APP and that FREEPDB1 is the service name in your environment. SQL*Plus will prompt for the password. The installer runs the table DDL and compiles the package specification and body in order.
+The command assumes that you created MFCX_APP and that FREEPDB1 is the service name in your environment. SQL*Plus will prompt for the password. The installer runs the table DDL and compiles the package specification and body in order. For an existing installation created before run-scoped recovery, back up the schema and apply `@migrations/002_run_scoped_recovery.sql` before reinstalling the updated package specification and body with `@packages/001_mfcx_persistence.pks.sql` and `@packages/002_mfcx_persistence.pkb.sql`.
 
 Verify package compilation and tables:
 
@@ -95,7 +95,7 @@ Export credentials in the shell that starts Uvicorn. Do not commit passwords or 
 
 The C++ bridge connects to Oracle when it starts. If Oracle is explicitly enabled but credentials, client libraries or the database are unavailable, bridge startup fails instead of silently pretending that data is persisted. The bridge snapshot includes database_status (CONNECTED or DISABLED).
 
-Use a new MFCX_SIMULATION_RUN_ID for each logical run. If omitted, the bridge generates a unique run ID for each process start. Set this variable when you intentionally want to resume the same logical run ID.
+When `MFCX_SIMULATION_RUN_ID` is unset, the bridge automatically resumes the most recently seen ACTIVE run if one exists; otherwise it generates a new run ID. Set `MFCX_SIMULATION_RUN_ID` to a new, unique value when you intentionally want to start a separate run instead of resuming the latest one.
 
 ## 6. Verify persistence
 
@@ -108,7 +108,7 @@ After starting the dashboard, inject a fault and advance the simulation. Then qu
     SELECT * FROM MFCX_INCIDENT ORDER BY CREATED_AT DESC;
     SELECT * FROM MFCX_INCIDENT_AUDIT ORDER BY OCCURRED_AT DESC;
 
-Stop and restart the API using the same database. The records above remain in Oracle. The current bridge still starts the configured sample in-memory warehouse; loading historical state back into a running simulation and showing historical incident search in the dashboard are follow-on work, not claimed as implemented here.
+Stop and restart the API using the same database without setting `MFCX_SIMULATION_RUN_ID`. The bridge should load the latest ACTIVE run and restore its equipment status/occupancy, pallet position/status/active conveyor, incident workflow and audit entries, and latest processed-event counter before starting the worker pool. The warehouse topology must still match the topology used by the saved run. A full live Oracle restart test is required to verify this behavior.
 
 ## Transaction and failure behavior
 
