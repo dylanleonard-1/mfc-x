@@ -15,6 +15,7 @@ public:
  void load(std::size_t amount = 1);
  void unload(std::size_t amount = 1);
  void set_status(ConveyorStatus status) noexcept;
+ void restore_state(ConveyorStatus status, std::size_t occupancy);
 private:
  std::string id_;
  std::size_t capacity_;
