@@ -198,4 +198,76 @@ std::optional<RecoveredSimulation> OracleRepository::load_latest_active_run() {
   });
  return recovered;
 }
+
+namespace {
+std::string json_string(const std::string& value) {
+ std::ostringstream out; out << '"';
+ for (unsigned char ch : value) {
+  switch (ch) {
+   case '"': out << "\\\\""; break;
+   case '\\\\': out << "\\\\\\\\""; break;
+   case '\\b': out << "\\\\b"; break;
+   case '\\f': out << "\\\\f"; break;
+   case '\\n': out << "\\\\n"; break;
+   case '\\r': out << "\\\\r"; break;
+   case '\\t': out << "\\\\t"; break;
+   default: if (ch < 0x20) out << ' '; else out << static_cast<char>(ch);
+  }
+ }
+ out << '"'; return out.str();
+}
+}
+std::string OracleRepository::historical_incidents_json(const std::string& incident_id) {
+ struct Record { std::string run,id,title,description,asset,severity,status,created,root,resolution; };
+ std::vector<Record> records;
+ const std::string sql = "SELECT RUN_ID,INCIDENT_ID,TITLE,DESCRIPTION,ASSET_ID,SEVERITY,STATUS,"
+  "TO_CHAR(CREATED_AT,'YYYY-MM-DD\\"T\\"HH24:MI:SS.FF6TZH:TZM'),NVL(ROOT_CAUSE,' '),NVL(RESOLUTION,' ') "
+  "FROM MFCX_INCIDENT " + std::string(incident_id.empty() ? "" : "WHERE INCIDENT_ID=:p_incident_id ") +
+  "ORDER BY CREATED_AT DESC,RUN_ID,INCIDENT_ID";
+ std::vector<std::pair<std::string,std::string>> binds;
+ if (!incident_id.empty()) binds.emplace_back("p_incident_id",incident_id);
+ impl_->query(sql,binds,[&](const auto& row) {
+  records.push_back({row.at(0),row.at(1),row.at(2),row.at(3),row.at(4),row.at(5),row.at(6),row.at(7),
+   row.at(8)==" "?std::string{}:row.at(8),row.at(9)==" "?std::string{}:row.at(9)});
+ });
+ std::ostringstream out; out << "{\\"incidents\\":[";
+ for (std::size_t i=0;i<records.size();++i) {
+  const auto& r=records[i]; if(i) out << ',';
+  out << "{\\"run_id\\":" << json_string(r.run) << ",\\"incident_id\\":" << json_string(r.id)
+      << ",\\"title\\":" << json_string(r.title) << ",\\"description\\":" << json_string(r.description)
+      << ",\\"asset_id\\":" << json_string(r.asset) << ",\\"severity\\":" << json_string(r.severity)
+      << ",\\"status\\":" << json_string(r.status) << ",\\"created_at\\":" << json_string(r.created)
+      << ",\\"root_cause\\":" << json_string(r.root) << ",\\"resolution\\":" << json_string(r.resolution)
+      << ",\\"audit\\":[";
+  bool first=true;
+  impl_->query("SELECT TO_CHAR(OCCURRED_AT,'YYYY-MM-DD\\"T\\"HH24:MI:SS.FF6TZH:TZM'),ACTION,ACTOR,DETAIL "
+      "FROM MFCX_INCIDENT_AUDIT WHERE RUN_ID=:p_run_id AND INCIDENT_ID=:p_incident_id ORDER BY OCCURRED_AT,AUDIT_ID",
+      {{"p_run_id",r.run},{"p_incident_id",r.id}},[&](const auto& a) {
+       if(!first) out << ','; first=false;
+       out << "{\\"at\\":" << json_string(a.at(0)) << ",\\"action\\":" << json_string(a.at(1))
+           << ",\\"actor\\":" << json_string(a.at(2)) << ",\\"detail\\":" << json_string(a.at(3)) << '}';
+      });
+  out << "]}";
+ }
+ out << "]}"; return out.str();
+}
+std::string OracleRepository::historical_snapshots_json(const std::string& run_id) {
+ std::ostringstream out; out << "{\\"snapshots\\":[";
+ bool first=true;
+ const std::string sql = "SELECT TO_CHAR(SNAPSHOT_ID),RUN_ID,"
+  "TO_CHAR(CAPTURED_AT,'YYYY-MM-DD\\"T\\"HH24:MI:SS.FF6TZH:TZM'),"
+  "TO_CHAR(EVENTS_PROCESSED),TO_CHAR(EVENTS_PENDING) FROM MFCX_SIMULATION_SNAPSHOT " +
+  std::string(run_id.empty() ? "" : "WHERE RUN_ID=:p_run_id ") +
+  "ORDER BY CAPTURED_AT DESC,SNAPSHOT_ID DESC FETCH FIRST 500 ROWS ONLY";
+ std::vector<std::pair<std::string,std::string>> binds;
+ if(!run_id.empty()) binds.emplace_back("p_run_id",run_id);
+ impl_->query(sql,binds,[&](const auto& row) {
+  if(!first) out << ','; first=false;
+  out << "{\\"snapshot_id\\":" << json_string(row.at(0)) << ",\\"run_id\\":" << json_string(row.at(1))
+      << ",\\"captured_at\\":" << json_string(row.at(2)) << ",\\"events_processed\\":" << row.at(3)
+      << ",\\"events_pending\\":" << row.at(4) << '}';
+ });
+ out << "]}"; return out.str();
+}
+
 }
