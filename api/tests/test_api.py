@@ -13,6 +13,10 @@ class FakeBridge:
     def investigate(self, incident_id, actor, note): return {"snapshot": self.state}
     def resolve(self, incident_id, actor, root_cause, resolution): return {"snapshot": self.state}
     def close_incident(self, incident_id, actor, note): return {"snapshot": self.state}
+    def historical_incidents(self, incident_id=None):
+        return {"incidents": [{"incident_id": incident_id or "INC-OLD", "audit": []}]}
+    def historical_snapshots(self, run_id=None):
+        return {"snapshots": [{"run_id": run_id or "RUN-OLD", "events_processed": 12}]}
 
 def test_monitoring_endpoints(monkeypatch):
     monkeypatch.setattr(controller, "bridge", FakeBridge())
@@ -74,3 +78,18 @@ def test_cpp_bridge_round_trip():
         assert tick["snapshot"]["pallets"][0]["active_conveyor"] == "CV-AC"
     finally:
         bridge.close()
+
+def test_historical_read_endpoints(monkeypatch):
+    monkeypatch.setattr(controller, "bridge", FakeBridge())
+    with TestClient(app) as client:
+        incidents = client.get("/api/v1/history/incidents")
+        assert incidents.status_code == 200
+        assert incidents.json()["incidents"][0]["incident_id"] == "INC-OLD"
+        incident = client.get("/api/v1/history/incidents/INC-000001")
+        assert incident.status_code == 200
+        assert incident.json()["incidents"][0]["incident_id"] == "INC-000001"
+        snapshots = client.get("/api/v1/history/snapshots?run_id=RUN-OLD")
+        assert snapshots.status_code == 200
+        assert snapshots.json()["snapshots"][0]["events_processed"] == 12
+        invalid = client.get("/api/v1/history/snapshots?run_id=")
+        assert invalid.status_code == 422
