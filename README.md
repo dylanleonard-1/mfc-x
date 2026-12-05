@@ -16,6 +16,7 @@ MFC-X is an educational software simulation of pallet movement through a small a
 - C++ bridge process exposing line-delimited commands and JSON runtime snapshots
 - FastAPI REST monitoring endpoints and WebSocket snapshot stream
 - Browser dashboard for equipment status, pallet tracking, incident workflow and simulation controls
+- Read-only REST history endpoints for prior incidents, audit trails and timestamped simulation event-counter snapshots
 - Optional C++ ODPI-C Oracle repository and PL/SQL persistence package for equipment, pallets, incidents, audit history and simulation snapshots
 - Automated C++ and FastAPI/bridge tests; Oracle adapter compile check in CI
 
