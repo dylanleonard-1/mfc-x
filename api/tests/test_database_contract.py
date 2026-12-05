@@ -70,3 +70,15 @@ def test_equipment_and_pallet_upserts_are_isolated_per_run():
     assert "FOREIGN KEY (RUN_ID)" in schema
     assert "PRIMARY KEY (RUN_ID, EQUIPMENT_ID)" in schema
     assert "PRIMARY KEY (RUN_ID, PALLET_ID)" in schema
+
+def test_oracle_history_queries_are_run_scoped_and_audited():
+    repository = (ROOT / "src/database/oracle_repository.cpp").read_text()
+    bridge = (ROOT / "src/bridge_main.cpp").read_text()
+    api = (ROOT / "api/mfc_api/main.py").read_text()
+    assert "historical_incidents_json" in repository
+    assert "FROM MFCX_INCIDENT_AUDIT WHERE RUN_ID=:p_run_id AND INCIDENT_ID=:p_incident_id" in repository
+    assert "FROM MFCX_SIMULATION_SNAPSHOT" in repository
+    assert "HISTORY_INCIDENTS" in bridge
+    assert "HISTORY_SNAPSHOTS" in bridge
+    assert "/api/v1/history/incidents" in api
+    assert "/api/v1/history/snapshots" in api
