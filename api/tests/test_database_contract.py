@@ -80,5 +80,9 @@ def test_oracle_history_queries_are_run_scoped_and_audited():
     assert "FROM MFCX_SIMULATION_SNAPSHOT" in repository
     assert "HISTORY_INCIDENTS" in bridge
     assert "HISTORY_SNAPSHOTS" in bridge
-    assert "/api/v1/history/incidents" in api
-    assert "/api/v1/history/snapshots" in api
+    assert "/api/v1/history/runs" in api
+    assert "/api/v1/history/runs/{run_id}/snapshots" in api
+    assert "/api/v1/history/runs/{run_id}/incidents" in api
+    assert "/api/v1/history/runs/{run_id}/audit" in api
+    assert "historical_runs_json" in repository
+    assert "historical_audit_json" in repository
