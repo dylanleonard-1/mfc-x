@@ -112,13 +112,15 @@ Stop and restart the API using the same database without setting `MFCX_SIMULATIO
 
 ## Historical retrieval API
 
-With Oracle enabled, the read-only history endpoints query Oracle through the C++ bridge:
+The read-only history endpoints query Oracle through the C++ bridge:
 
-- `GET /api/v1/history/incidents` returns incidents across all simulation runs, including root cause, resolution and ordered audit entries.
-- `GET /api/v1/history/incidents/{incident_id}` returns matching incident records and their audit trails. The run ID is included because incident IDs may recur in separate runs.
-- `GET /api/v1/history/snapshots` returns the latest 500 persisted snapshot records across runs; pass `?run_id={run_id}` to filter one run.
+- `GET /api/v1/history/runs` lists prior and current runs with status, start/last-seen timestamps, snapshot count and incident count.
+- `GET /api/v1/history/runs/{run_id}/snapshots` returns up to 500 timestamped event-counter snapshots for one run.
+- `GET /api/v1/history/runs/{run_id}/incidents` lists incidents for one run.
+- `GET /api/v1/history/runs/{run_id}/incidents/{incident_id}` returns one run-specific incident.
+- `GET /api/v1/history/runs/{run_id}/audit` returns the run's audit trail; add `?incident_id={incident_id}` to filter to one incident.
 
-Snapshot history currently contains the durable counters stored by `MFCX_SIMULATION_SNAPSHOT` (capture time, events processed and events pending). It is not a full pallet/equipment state image. Equipment and pallet tables retain only each run's latest state, so historical reconstruction of their values at an earlier snapshot time is not currently supported. These history endpoints are read-only and require Oracle to be enabled.
+The run ID is part of every run-scoped query because incident and entity identifiers can recur across runs. Snapshot history currently contains capture time and event counters, not full pallet/equipment state. Equipment and pallet tables retain only each run's latest state, so they cannot reconstruct their values at an earlier snapshot time. All history endpoints are read-only and require Oracle to be enabled.
 
 ## Transaction and failure behavior
 
