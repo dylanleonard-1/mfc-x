@@ -1,10 +1,14 @@
 cmake_minimum_required(VERSION 3.20)
-project(MFCX VERSION 0.3.0 LANGUAGES CXX)
+project(MFCX VERSION 0.3.1 LANGUAGES CXX)
+
 option(MFCX_ENABLE_SANITIZERS "Enable ASan and UBSan" OFF)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+find_package(Threads REQUIRED)
 
 add_library(mfc_core
     src/core/pallet.cpp
@@ -19,13 +23,14 @@ add_library(mfc_core
 )
 target_include_directories(mfc_core PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_features(mfc_core PUBLIC cxx_std_20)
-find_package(Threads REQUIRED)
 target_link_libraries(mfc_core PUBLIC Threads::Threads)
+
 if(MSVC)
     target_compile_options(mfc_core PRIVATE /W4 /permissive-)
 else()
     target_compile_options(mfc_core PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 endif()
+
 if(MFCX_ENABLE_SANITIZERS AND NOT MSVC)
     target_compile_options(mfc_core PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(mfc_core PUBLIC -fsanitize=address,undefined)
@@ -33,13 +38,19 @@ endif()
 
 add_executable(mfcx src/main.cpp)
 target_link_libraries(mfcx PRIVATE mfc_core)
+
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(mfcx_unit_tests
-        tests/unit/pallet_tests.cpp
-        tests/unit/warehouse_routing_tests.cpp
-        tests/unit/event_processing_tests.cpp
-    )
-    target_link_libraries(mfcx_unit_tests PRIVATE mfc_core)
-    add_test(NAME mfcx_unit_tests COMMAND mfcx_unit_tests)
+    # Each test source owns its own main(); keep the suites in separate executables.
+    add_executable(mfcx_pallet_tests tests/unit/pallet_tests.cpp)
+    target_link_libraries(mfcx_pallet_tests PRIVATE mfc_core)
+    add_test(NAME mfcx_pallet_tests COMMAND mfcx_pallet_tests)
+
+    add_executable(mfcx_warehouse_routing_tests tests/unit/warehouse_routing_tests.cpp)
+    target_link_libraries(mfcx_warehouse_routing_tests PRIVATE mfc_core)
+    add_test(NAME mfcx_warehouse_routing_tests COMMAND mfcx_warehouse_routing_tests)
+
+    add_executable(mfcx_event_processing_tests tests/unit/event_processing_tests.cpp)
+    target_link_libraries(mfcx_event_processing_tests PRIVATE mfc_core)
+    add_test(NAME mfcx_event_processing_tests COMMAND mfcx_event_processing_tests)
 endif()
