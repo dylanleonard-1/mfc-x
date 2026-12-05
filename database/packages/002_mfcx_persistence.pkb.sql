@@ -8,11 +8,23 @@ CREATE OR REPLACE PACKAGE BODY MFCX_PERSISTENCE AS
         WHEN NOT MATCHED THEN INSERT (RUN_ID, RUN_STATUS) VALUES (source.run_id, 'ACTIVE');
     END TOUCH_RUN;
 
-    PROCEDURE RECORD_SNAPSHOT(p_run_id IN VARCHAR2, p_events_processed IN NUMBER, p_events_pending IN NUMBER) IS
+    PROCEDURE RECORD_SNAPSHOT(p_run_id IN VARCHAR2, p_snapshot_id IN NUMBER, p_events_processed IN NUMBER, p_events_pending IN NUMBER) IS
     BEGIN
-        INSERT INTO MFCX_SIMULATION_SNAPSHOT(RUN_ID, EVENTS_PROCESSED, EVENTS_PENDING)
-        VALUES (p_run_id, p_events_processed, p_events_pending);
+        INSERT INTO MFCX_SIMULATION_SNAPSHOT(SNAPSHOT_ID, RUN_ID, EVENTS_PROCESSED, EVENTS_PENDING)
+        VALUES (p_snapshot_id, p_run_id, p_events_processed, p_events_pending);
     END RECORD_SNAPSHOT;
+
+    PROCEDURE RECORD_SNAPSHOT_EQUIPMENT(p_run_id IN VARCHAR2, p_snapshot_id IN NUMBER, p_id IN VARCHAR2, p_status IN VARCHAR2, p_occupancy IN NUMBER, p_capacity IN NUMBER) IS
+    BEGIN
+        INSERT INTO MFCX_SNAPSHOT_EQUIPMENT(RUN_ID, SNAPSHOT_ID, EQUIPMENT_ID, STATUS, OCCUPANCY, CAPACITY)
+        VALUES (p_run_id, p_snapshot_id, p_id, p_status, p_occupancy, p_capacity);
+    END RECORD_SNAPSHOT_EQUIPMENT;
+
+    PROCEDURE RECORD_SNAPSHOT_PALLET(p_run_id IN VARCHAR2, p_snapshot_id IN NUMBER, p_id IN VARCHAR2, p_destination IN VARCHAR2, p_station IN VARCHAR2, p_status IN VARCHAR2, p_conveyor IN VARCHAR2, p_exception_reason IN VARCHAR2) IS
+    BEGIN
+        INSERT INTO MFCX_SNAPSHOT_PALLET(RUN_ID, SNAPSHOT_ID, PALLET_ID, DESTINATION, CURRENT_STATION, STATUS, ACTIVE_CONVEYOR, EXCEPTION_REASON)
+        VALUES (p_run_id, p_snapshot_id, p_id, p_destination, p_station, p_status, p_conveyor, p_exception_reason);
+    END RECORD_SNAPSHOT_PALLET;
 
     PROCEDURE UPSERT_EQUIPMENT(p_run_id IN VARCHAR2, p_id IN VARCHAR2, p_status IN VARCHAR2, p_occupancy IN NUMBER, p_capacity IN NUMBER) IS
     BEGIN
