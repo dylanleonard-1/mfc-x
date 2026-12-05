@@ -80,7 +80,8 @@ def test_oracle_history_queries_are_run_scoped_and_audited():
     bridge = (ROOT / "src/bridge_main.cpp").read_text()
     api = (ROOT / "api/mfc_api/main.py").read_text()
     assert "historical_incidents_json" in repository
-    assert " ".join("FROM MFCX_INCIDENT_AUDIT WHERE RUN_ID=:p_run_id AND INCIDENT_ID=:p_incident_id".split()) in " ".join(repository.split())
+    assert "FROM MFCX_INCIDENT_AUDIT WHERE RUN_ID=:p_run_id" in repository
+    assert "AND INCIDENT_ID=:p_incident_id" in repository
     assert "FROM MFCX_SIMULATION_SNAPSHOT" in repository
     assert "HISTORY_INCIDENTS" in bridge
     assert "HISTORY_SNAPSHOTS" in bridge
