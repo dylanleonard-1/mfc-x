@@ -122,10 +122,10 @@ struct OracleRepository::Impl {
     for(uint32_t i=1;i<=columns;++i) {
      dpiNativeTypeNum native_type{}; dpiData* data=nullptr;
      if(dpiStmt_getQueryValue(statement,i,&native_type,&data)<0) fail("read query column");
-     if(dpiData_isNull(data)) { values.emplace_back(); continue; }
+     if(dpiData_getIsNull(data)) { values.emplace_back(); continue; }
      if(native_type!=DPI_NATIVE_TYPE_BYTES) throw std::runtime_error("Oracle query returned a non-text value");
-     const dpiBytes bytes=dpiData_getBytes(data);
-     values.emplace_back(bytes.ptr,bytes.length);
+     const dpiBytes* bytes=dpiData_getBytes(data);
+     values.emplace_back(bytes->ptr,bytes->length);
     }
     consume(values);
    }
