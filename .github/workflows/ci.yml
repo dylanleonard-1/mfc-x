@@ -69,3 +69,22 @@ jobs:
         env:
           PYTHONPATH: .
         run: pytest -q tests/test_database_contract.py
+
+  oracle-adapter-compile:
+    name: Oracle ODPI-C adapter compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ make git
+      - name: Build ODPI-C
+        run: |
+          git clone --depth 1 https://github.com/oracle/odpi.git /tmp/odpi
+          make -C /tmp/odpi
+      - name: Configure Oracle-enabled MFC-X
+        run: |
+          cmake -S . -B build-oracle -DCMAKE_BUILD_TYPE=Release -DMFCX_ENABLE_ORACLE=ON -DODPI_C_INCLUDE_DIR=/tmp/odpi/include -DODPI_C_LIB_DIR=/tmp/odpi/lib
+      - name: Compile Oracle-enabled MFC-X
+        run: cmake --build build-oracle --parallel 2
